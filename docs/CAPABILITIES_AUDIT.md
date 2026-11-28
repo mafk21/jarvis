@@ -8,7 +8,7 @@ Nothing here was run against live Instagram, WhatsApp, Windows desktop control o
 - Computer control: apps, files, browser, shell, keyboard/mouse, accessibility tree, window/system settings.
 - Memory: timeline/brain search, notes, tasks, routines, checkpoints, lecture notes, RAG over local folders.
 - Long tasks: durable workflows with checkpoints, pause/resume/revise, timeouts, evidence checks, retry-safe retries, fallback strategies, restart recovery.
-- Skills (SKILL.md): 13 bundled skills, progressive loading, propose/approve/rollback with user confirmation.
+- Skills (SKILL.md): 12 bundled skills, progressive loading, propose/approve/rollback with user confirmation.
 - Social hub: Instagram, Snapchat, TikTok, X, Reddit, WhatsApp Web through a dedicated browser profile; confirmation gate before sends; audit log.
 - Media: YouTube/video playback and download, image generation (Gemini/OpenAI keys).
 - Integrations: Google/GitHub/Slack/Notion style accounts, custom REST/webhook/MCP connectors, Telegram remote, Home Assistant.
