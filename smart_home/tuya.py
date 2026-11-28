@@ -10,6 +10,7 @@ def list_devices():
 def control(device_id: str, command: str, value: str = ""):
     try:
         import tinytuya
-        return f"Tuya command {command} sent to {device_id} (requires device local keys — see tinytuya docs)"
+        return (f"NOT sent: Tuya control of {device_id} is not implemented yet (command {command!r} was not issued). "
+                "Do not tell the user the device changed.")
     except Exception as e:
-        return f"Tuya not configured: {e}"
+        return f"NOT sent: Tuya not configured: {e}"

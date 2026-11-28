@@ -81,11 +81,12 @@ def image_generation(parameters: dict, player=None, **_):
     # Local SD fallback stub
     try:
         import diffusers  # type: ignore
-        return "Local Stable Diffusion available — implement pipeline here (diffusers). Prompt: " + full
+        return ("No image was created: local Stable Diffusion is detected but its pipeline is not implemented. "
+                "Configure a Gemini or OpenAI key for image generation.")
     except ImportError:
         pass
     return (
-        f"Image generation stub for: '{full}'. "
+        f"No image was created for: '{full}'. "
         "Configure openai_api_key (DALL-E 3), gemini_api_key (Imagen), or install diffusers for local SD."
     )
 
