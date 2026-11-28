@@ -1342,7 +1342,7 @@ class ApexHudBridge:
             try:
                 surface = save_background_surface(str(data.get("surface") or ""))
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                return {"ok": False, "error": str(exc)}
             return {"ok": True, "background_surface": surface}
 
         if action == "set_startup_view":
@@ -1351,7 +1351,7 @@ class ApexHudBridge:
             try:
                 view = save_startup_view_preference(str(data.get("view") or ""))
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                return {"ok": False, "error": str(exc)}
             return {"ok": True, "startup_view": {"prompted": True, "view": view}}
 
         if action == "enter_background_mode":
