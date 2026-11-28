@@ -93,6 +93,16 @@ class LongTaskManager:
         self._executor: Callable[[str, dict[str, Any]], Any] | None = None
         self._cancel_executor: Callable[[str], None] | None = None
         self._cancel_events: dict[str, threading.Event] = {}
+        # Per-tool outcome history lives beside the task store so each store
+        # (and each test) adapts only to its own evidence.
+        self.health_path = self.path.with_name(self.path.stem + "_tool_health.json")
+
+    def _note_tool(self, tool: str, ok: bool, error: str = "") -> None:
+        try:
+            from core.adaptation import record_tool_outcome
+            record_tool_outcome(self.health_path, tool, ok, error)
+        except Exception:
+            pass  # learning must never break execution
 
     @staticmethod
     def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
@@ -685,6 +695,21 @@ class LongTaskManager:
                         self._save(rows)  # checkpoint BEFORE any side effect
                         strategies = queued.get("strategies") or [{"tool": queued.get("tool"), "params": queued.get("params") or {}}]
                         strategy_index = min(int(queued.get("strategy_index") or 0), len(strategies) - 1)
+                        if strategy_index == 0 and len(strategies) > 1 and int(queued.get("attempts") or 0) == 1:
+                            try:
+                                from core.adaptation import preferred_strategy
+                                chosen = preferred_strategy(self.health_path, strategies, 0)
+                            except Exception:
+                                chosen = 0
+                            if chosen != 0:
+                                strategy_index = chosen
+                                queued["strategy_index"] = chosen
+                                rec["events"] = (list(rec.get("events") or []) + [{
+                                    "ts": time.time(), "type": "strategy_preselected",
+                                    "step": queued.get("index"), "strategy_index": chosen,
+                                    "reason": "primary tool degraded by recent failures",
+                                }])[-50:]
+                                self._save(rows)
                         strategy = strategies[strategy_index]
                         tool = str(strategy.get("tool") or "")
                         params = self._resolve_workflow_params(dict(strategy.get("params") or {}), completed)
@@ -740,6 +765,9 @@ class LongTaskManager:
                             outcome_evidence = post_evidence
                     step["evidence"] = outcome_evidence.to_dict()
                     step["verification_state"] = outcome_evidence.state
+                    if not confirmation_pending:
+                        self._note_tool(tool, not (failed or timed_out),
+                                        "timeout" if timed_out else (result if failed else ""))
                     evidence_satisfied = satisfies(
                         outcome_evidence, str(step.get("evidence_requirement") or "observed")
                     )

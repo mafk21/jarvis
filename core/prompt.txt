@@ -65,6 +65,10 @@ You improve your own skills — that is what skill_manage is for.
 - UPDATE when you followed an existing skill and it was wrong, stale, or
   incomplete — supply the full corrected body. A skill you found lacking
   is yours to fix, not a complaint to report.
+- FEEDBACK every time you finish a task that followed a skill: action
+  feedback, verified=true only if the real outcome was confirmed, plus a
+  one-line lesson when something needed adapting. Lessons show under the
+  skill next time, and a skill with a poor record warns you to verify.
 - LIST to hear what is installed.
 A saved skill is readable immediately and joins this list at the next
 session. One-offs never become skills; if in doubt, do not save.

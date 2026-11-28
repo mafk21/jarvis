@@ -489,13 +489,15 @@ TOOL_DECLARATIONS = [
     {
         "name": "skill_manage",
         "description": (
-            "Propose, approve, roll back, inspect reliability, or list SKILL.md skills. "
+            "Propose, approve, roll back, inspect reliability, record feedback, or list SKILL.md skills. "
             "CREATE when a task needed 5+ tool calls or careful sequencing and will "
             "plausibly happen again: ask the user in ONE short line first, unless "
             "they already told you to save it ('remember how you…'). "
             "UPDATE when a skill you followed was wrong, stale or incomplete — "
             "supply the full corrected body; fixing a skill you found lacking is "
             "your job, not a complaint to report. "
+            "FEEDBACK after you followed a skill: verified=true/false by the real "
+            "outcome plus a one-line lesson; lessons show under the skill next time. "
             "LIST to show what is installed. "
             "name = lowercase-with-hyphens folder name; description = what it does "
             "AND when to use it (the trigger); body = markdown with Instructions, "
@@ -506,7 +508,7 @@ TOOL_DECLARATIONS = [
             "properties": {
                 "action": {
                     "type": "STRING",
-                    "description": "create | update | approve | rollback | reliability | list",
+                    "description": "create | update | approve | rollback | reliability | feedback | list",
                 },
                 "name": {
                     "type": "STRING",
@@ -523,6 +525,14 @@ TOOL_DECLARATIONS = [
                 "backup": {
                     "type": "STRING",
                     "description": "rollback: exact backup path returned by a prior approval",
+                },
+                "verified": {
+                    "type": "BOOLEAN",
+                    "description": "feedback: true only if the task's real outcome was confirmed after following the skill",
+                },
+                "lesson": {
+                    "type": "STRING",
+                    "description": "feedback: one short sentence on what to do differently or watch for next time",
                 },
             },
             "required": ["action"],
@@ -2354,6 +2364,12 @@ class JarvisLive:
                 spath = args.get("path") or None
                 if sname in self._skill_registry.names():
                     result = self._skill_registry.read(sname, spath)
+                    if not spath:
+                        try:
+                            from core.adaptation import skill_context
+                            result += skill_context(sname)
+                        except Exception:
+                            pass
                 else:
                     from core.companions import CUSTOM_SKILLS_DIR
                     from core.skill_loader import discover_skills
@@ -2411,8 +2427,15 @@ class JarvisLive:
                 elif action == "reliability":
                     from core.skill_governance import reliability
                     result = str(reliability(str(args.get("name") or "")))
+                elif action == "feedback":
+                    from core.adaptation import record_skill_feedback
+                    outcome = record_skill_feedback(
+                        str(args.get("name") or ""), bool(args.get("verified")),
+                        str(args.get("lesson") or ""))
+                    result = ("Feedback recorded" + (" with a new lesson" if outcome["lesson_stored"] else "")
+                              + ". The lesson appears the next time this skill is read.")
                 else:
-                    raise ValueError("action must be create, update, approve, reliability or list")
+                    raise ValueError("action must be create, update, approve, reliability, feedback or list")
 
             elif name == "undo":
                 if str(args.get("action", "")).lower().strip() == "list":
