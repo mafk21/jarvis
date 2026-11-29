@@ -12,6 +12,13 @@
   <a href="https://github.com/mafk21/jarvis/issues">Issues</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/mafk21/jarvis/actions/workflows/cross-platform.yml"><img src="https://github.com/mafk21/jarvis/actions/workflows/cross-platform.yml/badge.svg?branch=main" alt="Cross-platform regression"></a>
+  <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue" alt="Python 3.11 | 3.12">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Windows, macOS, Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-source--available%20(personal%20use)-orange" alt="Source-available, personal use"></a>
+</p>
+
 ---
 
 ## What is JARVIS?
@@ -20,17 +27,19 @@ JARVIS turns your computer into an AI-operated workspace. Speak or type a goal a
 
 It is source-available for personal, non-commercial use and runs on **Windows, macOS, and Linux**.
 
-## Highlights
+## Features
 
-- **Voice, text, and vision** — full-duplex conversation, interruption, typed input, and screen understanding.
-- **Computer control** — applications, browser, terminal, files, keyboard, mouse, clipboard, media, and system controls.
-- **Durable memory** — local timelines, preferences, documents, commitments, learning records, and searchable history.
-- **Long-running work** — specialist workers, checkpoints, cancellation, recovery, progress, and verified outputs.
-- **Connected services** — optional integrations for mail, calendars, drives, messaging, development tools, productivity platforms, REST, webhooks, and MCP.
-- **Owner control** — confirmation gates, encrypted credentials, scoped tools, audit history, and explicit privacy controls.
-- **Two equal editions** — Guardian and Confidante offer different presentation styles with the same capabilities, safeguards, and reliability.
+Everything below exists in this repository. Paths point at the code.
 
-For architecture and feature notes, see the **[docs folder](docs/)** and the [capabilities audit](docs/CAPABILITIES_AUDIT.md).
+- **Voice, text, and vision.** Realtime voice sessions with Gemini or OpenAI (`core/openai_live.py`, `main.py`), local speech-to-text and text-to-speech options (`core/stt.py`, `core/tts.py`), an optional "Hey Jarvis" wake word (`core/wake_word.py`), and screen understanding (`actions/screen_processor.py`).
+- **Computer control.** Apps, browser, files, shell, clipboard, keyboard and mouse, and accessibility-based control of apps without an API (`actions/`, `core/native_accessibility.py`).
+- **Layered memory.** Profile, preference, project, lesson, and episode layers in local SQLite with ranked recall and recency decay (`core/recall.py`, `memory/`), plus optional screen memory (`core/screen_memory.py`).
+- **Long-running tasks.** Durable tasks that survive restarts and finish only when an observable condition is met, with notifications (`core/long_tasks.py`, `actions/long_task.py`).
+- **Skills.** Thirteen bundled `SKILL.md` skills (research, daily briefing, focus mode, file organizer, system doctor, and more) in the open Agent Skills format. See [skills/README.md](skills/README.md) to add your own.
+- **Connected services.** Optional Google Workspace (Gmail, Calendar), GitHub, Instagram, Telegram, smart-home (Tuya, MQTT), custom REST and webhook connectors, and MCP servers (`actions/cloud_integrations.py`, `core/mcp_adapter.py`, `smart_home/`).
+- **Remote control.** A local web dashboard protected by a PIN with a login lockout (`dashboard/`) and a Telegram remote (`core/telegram_bot.py`).
+- **Owner control.** Confirmation gates, an encrypted credential vault, undo support, and an action audit log (`core/action_safety.py`, `core/confirm.py`, `core/security_vault.py`, `core/undo.py`).
+- **Two editions.** Male and Female editions with the same capabilities; they differ in voice and presentation (`core/soul/`).
 
 ## Requirements
 
@@ -99,13 +108,15 @@ python -m pytest -q
 python install_jarvis.py --check
 ```
 
+CI runs the full suite on Python 3.11 and 3.12 for every pull request.
+
 Install the test tools first: `python -m pip install pytest pytest-asyncio`. Real-browser tests need Playwright browsers and a display.
 
 HUD development and build instructions are in **[apex_ui/README.md](apex_ui/README.md)**.
 
 ## Contributing and support
 
-Issues and focused pull requests are welcome. Changes to `main` go through a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and use [SUPPORT.md](SUPPORT.md) for help and bug-report guidance.
+Issues and focused pull requests are welcome. `main` is protected: every change goes through a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and use [SUPPORT.md](SUPPORT.md) for help and bug-report guidance.
 
 1. Keep Windows, macOS, and Linux behavior aligned.
 2. Do not commit credentials, runtime databases, memories, recordings, or generated user data.
@@ -113,6 +124,14 @@ Issues and focused pull requests are welcome. Changes to `main` go through a pul
 4. Update documentation when behavior changes.
 
 Security vulnerabilities must not be posted publicly. Follow the private reporting process in [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+- [Capabilities audit](docs/CAPABILITIES_AUDIT.md) and [architecture decisions](docs/adr/)
+- [Privacy and data flow](docs/PRIVACY.md)
+- [Skills](skills/README.md)
+- [HUD development](apex_ui/README.md)
+- [Releasing](RELEASING.md) and [Roadmap](ROADMAP.md)
 
 ## Release status
 
