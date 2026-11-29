@@ -5,7 +5,6 @@ def browser_agent(parameters: dict, player=None, **_):
     url=str(parameters.get("url") or "").strip()
     risk=str(parameters.get("risk") or "medium").strip().lower()
     if risk not in ("low","medium","high"): risk="medium"
-    steps=[]
     if not goal and not url: return "Need goal or url. Example: {goal:'find cheapest flight NYC-LON', risk:'low'}"
     # Policy: low = read-only, medium = ask before submit, high = ask before any navigation
     policy={

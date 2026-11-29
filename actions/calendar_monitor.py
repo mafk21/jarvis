@@ -11,13 +11,13 @@ def _due_events():
     try:
         import memory.accounts as ac
         return ac.calendar_events_today()
-    except: return []
+    except Exception: return []
 
 def _classroom_due():
     try:
         import memory.accounts as ac
         return ac.classroom_due_soon()
-    except: return []
+    except Exception: return []
 
 def calendar_heads_up(parameters: dict, player=None, **_):
     action=str(parameters.get("action","check")).strip().lower()
@@ -68,4 +68,4 @@ def tick_background(player=None):
             delta=(start - dt.datetime.now(dt.timezone.utc)).total_seconds() if start.tzinfo else None
             if delta and 0 < delta < 600:
                 if player: player.write_log(f"⏰ Heads-up: {e.get('title','Event')} in {int(delta//60)}m")
-        except: pass
+        except Exception: pass

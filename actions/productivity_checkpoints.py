@@ -9,7 +9,7 @@ def manage_checkpoints(parameters: dict, player=None, **_):
             if isinstance(paths,str):
                 import json
                 try: paths=json.loads(paths)
-                except: paths=[p.strip() for p in paths.split(",")]
+                except Exception: paths=[p.strip() for p in paths.split(",")]
             if not name or not paths: return "Need name and paths. Example: create checkpoint 'Exam' paths=['~/Notes','~/Project']"
             from actions.file_controller import _resolve_path
             abs_paths=[str(_resolve_path(str(p))) for p in paths]

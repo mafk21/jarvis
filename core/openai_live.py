@@ -42,6 +42,7 @@ from core.openai_compat import (
 )
 from memory import config_manager as cfg
 from core.swallow import note as _note_swallowed
+from core.tasks import keep as _keep_task
 
 OPENAI_REALTIME_MODELS = (
     "gpt-4o-realtime-preview",
@@ -648,7 +649,7 @@ class OpenAIRestLiveSession:
                 self._in_utterance = False
                 self._silence_frames = 0
                 self._speech_frames = 0
-                asyncio.create_task(self._handle_spoken_utterance(utterance_bytes))
+                _keep_task(asyncio.create_task(self._handle_spoken_utterance(utterance_bytes)))
 
     async def _handle_spoken_utterance(self, pcm16k: bytes) -> None:
         loop = asyncio.get_running_loop()

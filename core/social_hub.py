@@ -1459,7 +1459,6 @@ async def _cdp_capture_snapshot(conn: _CdpConnection, ws: Any) -> tuple[bytes | 
 def _probe_platform_authenticated(platform: str, ws_url: str | None = None) -> tuple[bool, str]:
     """Check CDP cookies AND DOM login markers to detect whether `platform` is authenticated."""
     spec = SOCIAL_PLATFORMS[platform]
-    domains = spec["domains"]
     auth_names = set(spec["auth_cookies"])
 
     plat_cookies = _usable_platform_cookies(platform, _CDP.get_all_cookies())

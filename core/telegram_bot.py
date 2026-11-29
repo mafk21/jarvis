@@ -7,6 +7,7 @@ No hard dependency — if telegram_bot_token is empty, module is inert.
 
 from __future__ import annotations
 import threading, time, json, pathlib
+from core.swallow import note as _note_swallowed
 
 _running = False
 _thread: threading.Thread | None = None
@@ -28,7 +29,7 @@ def _load_pairing():
     p=pathlib.Path("memory/telegram_pairing.json")
     if p.exists():
         try: return json.loads(p.read_text(encoding="utf-8"))
-        except: pass
+        except Exception: pass
     return {"paired": [], "pairing_code": ""}
 
 def _save_pairing(data: dict):
@@ -78,7 +79,7 @@ def handle_inbound(text: str, user_id: int = 0, player=None, loop=None) -> str:
             import memory.productivity as prod  # noqa: F401
             # Not destructive—just acknowledge
             return "🛑 Stopped. Awaiting next command."
-        except: return "Stopped."
+        except Exception: return "Stopped."
     if low.startswith("/pair "):
         code=low.split(maxsplit=1)[1].strip() if len(low.split(maxsplit=1))>1 else ""
         ok=pair_user(user_id, code)
@@ -185,8 +186,9 @@ def _poll_loop(receive_callback=None):
                 if reply and chat_id:
                     try:
                         requests.post(f"{base}/sendMessage", json={"chat_id": chat_id, "text": reply[:4000]}, timeout=10)
-                    except: pass
+                    except Exception: pass
         except Exception as e:
+            _note_swallowed(__name__, e)
             time.sleep(3)
     print("[Telegram] Polling stopped")
 

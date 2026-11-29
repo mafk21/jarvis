@@ -7,7 +7,7 @@ _running = {}
 def _serve(path: str, port: int):
     try:
         subprocess.Popen([sys.executable, "-m", "http.server", str(port)], cwd=path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except: pass
+    except Exception: pass
 
 def web_studio(parameters: dict, player=None, **_):
     action=str(parameters.get("action","") or "").strip().lower()
@@ -23,7 +23,7 @@ def web_studio(parameters: dict, player=None, **_):
         if player:
             player.write_log(f"[WebStudio] Serving {p} at {url}")
             try: player.show_content("WEB STUDIO", f"Serving {p}\n{url}\n\nPreview: open in browser at {url}")
-            except: pass
+            except Exception: pass
         return f"Web Studio serving {p} at {url} — open in browser"
     if action=="stop":
         # best effort kill — not tracking pids, user can Ctrl+C
@@ -49,7 +49,7 @@ def web_studio(parameters: dict, player=None, **_):
         if theme not in THEMES: return f"Unknown theme {theme}. Available: {', '.join(THEMES)}"
         if player:
             try: player.write_log(f"[WebStudio] Theme {theme}")
-            except: pass
+            except Exception: pass
         return f"Theme {theme} selected — apply via your project CSS (9 presets: {', '.join(THEMES)})"
     if action=="list_themes":
         return "Themes: " + ", ".join(THEMES)

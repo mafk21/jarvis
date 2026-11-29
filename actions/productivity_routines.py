@@ -42,7 +42,7 @@ def manage_routines(parameters: dict, player=None, **_) -> str:
                     "'Study mode' trigger 'study mode' "
                     "steps=['close Discord','open Obsidian','50m timer']"
                 )
-            res = prod.add_routine(name, trigger, steps, str(parameters.get("description", "")))
+            prod.add_routine(name, trigger, steps, str(parameters.get("description", "")))
             if player and hasattr(player, "write_log"):
                 player.write_log(f"[Routines] + {name} -> {trigger}")
             return f"Routine '{name}' saved for trigger '{trigger}' ({len(steps)} steps)."

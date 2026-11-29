@@ -122,7 +122,6 @@ def dedup_memory(memory: dict) -> list[tuple]:
                 old_cat, old_key, old_updated = seen[norm]
                 if updated >= old_updated:
                     # keep this (newer), remove the old one
-                    old_entry = memory.get(old_cat, {}).get(old_key, {})
                     del memory[old_cat][old_key]
                     removed.append((old_cat, old_key, cat, key))
                     seen[norm] = (cat, key, updated)

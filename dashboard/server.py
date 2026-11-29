@@ -17,6 +17,9 @@ import socket
 import string
 import time
 from pathlib import Path
+from core.tasks import keep as _keep_task
+from dashboard.ratelimit import FailureLimiter
+from core.swallow import note as _note_swallowed
 
 _DEPS_OK = False
 try:
@@ -461,6 +464,7 @@ class DashboardServer:
     def __init__(self):
         self._ip                          = _local_ip()
         self._tokens: set[str]            = set()
+        self._limiter                     = FailureLimiter()
         self._token_keys: dict[str, str]  = {}   # auth_token → session_key
         self._aes_cache:  dict[str, bytes]= {}   # session_key → AES bytes
         self._clients: set[WebSocket]     = set()
@@ -571,6 +575,11 @@ class DashboardServer:
 
         @app.post("/login")
         async def login(req: Request):
+            client  = req.client.host if req.client else "unknown"
+            wait    = self._limiter.retry_after(client)
+            if wait:
+                return JSONResponse({"ok": False, "error": "Too many attempts. Try again later."},
+                                    status_code=429, headers={"Retry-After": str(wait)})
             body    = await req.json()
             entered = str(body.get("pin", "")).strip().upper()
             now     = time.time()
@@ -582,19 +591,27 @@ class DashboardServer:
                 self._aes_key(entered)                   # pre-derive & cache
                 if self._connect_callback:
                     self._connect_callback()
-                asyncio.create_task(self.broadcast(
+                _keep_task(asyncio.create_task(self.broadcast(
                     {"type": "sys", "text": "Remote connection established."}
-                ))
+                )))
+                self._limiter.record_success(client)
                 # Bearer token in response body — no cookies needed (works on any browser/HTTP)
                 return JSONResponse({"ok": True, "token": tok})
+            self._limiter.record_failure(client)
             return JSONResponse({"ok": False, "error": "Invalid or expired key"},
                                 status_code=401)
 
         @app.get("/auto-login")
-        async def auto_login(key: str = ""):
+        async def auto_login(req: Request, key: str = ""):
             """QR code target — validates one-time key, creates session, redirects phone."""
             now = time.time()
+            client = req.client.host if req.client else "unknown"
+            wait = self._limiter.retry_after(client)
+            if wait:
+                return HTMLResponse("Too many attempts. Try again later.", status_code=429,
+                                    headers={"Retry-After": str(wait)})
             if not key or key not in self._pending_keys or self._pending_keys[key] <= now:
+                self._limiter.record_failure(client)
                 return HTMLResponse("""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
 <style>
@@ -616,9 +633,9 @@ class DashboardServer:
 
             if self._connect_callback:
                 self._connect_callback()
-            asyncio.create_task(self.broadcast(
+            _keep_task(asyncio.create_task(self.broadcast(
                 {"type": "sys", "text": "Remote connection established via QR code."}
-            ))
+            )))
 
             handoff = secrets.token_urlsafe(32)
             self._pairing_handoffs[handoff] = {
@@ -675,9 +692,9 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
             self._aes_key(session_key)
             if self._connect_callback:
                 self._connect_callback()
-            asyncio.create_task(self.broadcast(
+            _keep_task(asyncio.create_task(self.broadcast(
                 {"type": "sys", "text": "Known device reconnected automatically."}
-            ))
+            )))
             return JSONResponse({"ok": True, "token": tok, "key": session_key})
 
         @app.post("/api/revoke-devices")
@@ -725,9 +742,9 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
                 await websocket.close(code=4001)
                 return
             await websocket.accept()
-            asyncio.create_task(self.broadcast(
+            _keep_task(asyncio.create_task(self.broadcast(
                 {"type": "sys", "text": "Phone microphone live."}
-            ))
+            )))
             try:
                 while True:
                     data = await websocket.receive_bytes()
@@ -740,9 +757,9 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
             except WebSocketDisconnect:
                 pass
             finally:
-                asyncio.create_task(self.broadcast(
+                _keep_task(asyncio.create_task(self.broadcast(
                     {"type": "sys", "text": "Phone microphone stopped."}
-                ))
+                )))
 
         # ── File sharing ──────────────────────────────────────────────────────
 
@@ -783,18 +800,19 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
                                 )
                             fout.write(chunk)
                 except Exception as exc:
+                    _note_swallowed(__name__, exc)
                     try:
                         dest.unlink(missing_ok=True)
                     except Exception:
                         pass
                     return JSONResponse({"error": "Upload failed"}, status_code=500)
 
-                asyncio.create_task(self.broadcast({
+                _keep_task(asyncio.create_task(self.broadcast({
                     "type": "file_received",
                     "name": dest.name,
                     "size": size,
                     "saved_to": str(self._uploads_dir),
-                }))
+                })))
                 return JSONResponse({"ok": True, "name": dest.name, "size": size})
         else:
             @app.post("/api/upload")
@@ -900,7 +918,7 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
         ssl_cert = BASE_DIR / "config" / "certs" / "jarvis.crt"
 
         if use_ssl:
-            asyncio.create_task(self._serve_alias())
+            _keep_task(asyncio.create_task(self._serve_alias()))
 
         cfg = uvicorn.Config(
             self.app, host="0.0.0.0", port=PORT, log_level="warning",

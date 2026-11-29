@@ -6,7 +6,7 @@ def manage_remote(parameters: dict, player=None, **_):
         if action=="status":
             lines=["Remote status:"]
             try: lines.append(f"  Dashboard: {'running' if hasattr(player,'_dashboard') and player._dashboard else 'not running'}")
-            except: pass
+            except Exception: pass
             s=tg.status()
             lines.append(f"  Telegram: {'enabled' if s['enabled'] else 'disabled'} running={s['running']} paired={s['paired_users']}")
             if not s['enabled']: lines.append("  → Set telegram_bot_token in config/api_keys.json (talk to @BotFather) then restart")

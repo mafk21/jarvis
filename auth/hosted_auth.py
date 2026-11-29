@@ -11,7 +11,7 @@ def is_hosted_enabled():
     try:
         import memory.config_manager as cm
         return bool(cm.load_api_keys().get("hosted_auth_enabled"))
-    except: return False
+    except Exception: return False
 
 def request_otp(email: str):
     if not email or "@" not in email: return "Need valid email"
