@@ -1,7 +1,7 @@
 # Soul Phase 0 — Baseline and compatibility inventory
 
 Date: 2026-10-27  
-Branch: `arena/cdb91afe-os`  
+Branch: (historical, development branch)  
 Base commit: `6b296529942d5d531b27133041e3b04dd07e0de7`  
 Edition focus: Male
 
