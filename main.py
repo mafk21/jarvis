@@ -489,13 +489,15 @@ TOOL_DECLARATIONS = [
     {
         "name": "skill_manage",
         "description": (
-            "Propose, approve, roll back, inspect reliability, or list SKILL.md skills. "
+            "Propose, approve, roll back, inspect reliability, record feedback, or list SKILL.md skills. "
             "CREATE when a task needed 5+ tool calls or careful sequencing and will "
             "plausibly happen again: ask the user in ONE short line first, unless "
             "they already told you to save it ('remember how you…'). "
             "UPDATE when a skill you followed was wrong, stale or incomplete — "
             "supply the full corrected body; fixing a skill you found lacking is "
             "your job, not a complaint to report. "
+            "FEEDBACK after you followed a skill: verified=true/false by the real "
+            "outcome plus a one-line lesson; lessons show under the skill next time. "
             "LIST to show what is installed. "
             "name = lowercase-with-hyphens folder name; description = what it does "
             "AND when to use it (the trigger); body = markdown with Instructions, "
@@ -506,7 +508,7 @@ TOOL_DECLARATIONS = [
             "properties": {
                 "action": {
                     "type": "STRING",
-                    "description": "create | update | approve | rollback | reliability | list",
+                    "description": "create | update | approve | rollback | reliability | feedback | list",
                 },
                 "name": {
                     "type": "STRING",
@@ -523,6 +525,14 @@ TOOL_DECLARATIONS = [
                 "backup": {
                     "type": "STRING",
                     "description": "rollback: exact backup path returned by a prior approval",
+                },
+                "verified": {
+                    "type": "BOOLEAN",
+                    "description": "feedback: true only if the task's real outcome was confirmed after following the skill",
+                },
+                "lesson": {
+                    "type": "STRING",
+                    "description": "feedback: one short sentence on what to do differently or watch for next time",
                 },
             },
             "required": ["action"],
@@ -2101,6 +2111,14 @@ class JarvisLive:
             pass
         if mem_str:
             parts.append(mem_str)
+        if not _private_session:
+            try:
+                from core.recall import context_for
+                _rc = context_for("")
+                if _rc:
+                    parts.append(_rc)
+            except Exception:
+                pass
         try:
             from memory.taste_manager import format_for_prompt
             taste_context = format_for_prompt()
@@ -2354,6 +2372,12 @@ class JarvisLive:
                 spath = args.get("path") or None
                 if sname in self._skill_registry.names():
                     result = self._skill_registry.read(sname, spath)
+                    if not spath:
+                        try:
+                            from core.adaptation import skill_context
+                            result += skill_context(sname)
+                        except Exception:
+                            pass
                 else:
                     from core.companions import CUSTOM_SKILLS_DIR
                     from core.skill_loader import discover_skills
@@ -2411,8 +2435,15 @@ class JarvisLive:
                 elif action == "reliability":
                     from core.skill_governance import reliability
                     result = str(reliability(str(args.get("name") or "")))
+                elif action == "feedback":
+                    from core.adaptation import record_skill_feedback
+                    outcome = record_skill_feedback(
+                        str(args.get("name") or ""), bool(args.get("verified")),
+                        str(args.get("lesson") or ""))
+                    result = ("Feedback recorded" + (" with a new lesson" if outcome["lesson_stored"] else "")
+                              + ". The lesson appears the next time this skill is read.")
                 else:
-                    raise ValueError("action must be create, update, approve, reliability or list")
+                    raise ValueError("action must be create, update, approve, reliability, feedback or list")
 
             elif name == "undo":
                 if str(args.get("action", "")).lower().strip() == "list":
@@ -3105,6 +3136,7 @@ class JarvisLive:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
                                 self._session_log.append(f"User: {full_in}")
+                                self._recall_observe("user", full_in)
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("user", full_in, speaker="You", channel="voice")
@@ -3134,6 +3166,7 @@ class JarvisLive:
                                 self._last_out_logged = full_out
                                 self.ui.write_log(f"{self._asst_name}: {full_out}")
                                 self._session_log.append(f"{self._asst_name}: {full_out}")
+                                self._recall_observe("assistant", full_out)
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("jarvis", full_out, speaker=self._asst_name, channel="voice")
@@ -3513,6 +3546,20 @@ class JarvisLive:
         asyncio.create_task(_deliver_news())
 
     # ── Session memory ──────────────────────────────────────────────────────────
+
+    def _recall_observe(self, role: str, text: str) -> None:
+        """Feed the layered recall store; skipped in incognito or when learning is off."""
+        try:
+            from core.session_privacy import enabled as _inc
+            if _inc():
+                return
+            from memory.config_manager import get_adaptive_learning_enabled
+            if not get_adaptive_learning_enabled():
+                return
+            from core.recall import observe_turn
+            observe_turn(role, text)
+        except Exception:
+            pass
 
     async def _save_session_summary(self) -> None:
         """Summarise the current session in 1-2 sentences and save to long_term.json."""

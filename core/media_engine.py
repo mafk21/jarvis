@@ -389,6 +389,7 @@ def _needs_cookie_retry(err_msg: str) -> bool:
 
 def _build_social_vault_cookiefile(url: str) -> str | None:
     """Export encrypted Socials Hub session cookies (`~/.jarvis_socials/cookies_<plat>.enc`) to a temporary Netscape cookiefile for `yt-dlp`."""
+    import time  # was used below without being imported (NameError on every cookie export)
     plat_label = detect_platform(url).lower()
     plat_map = {
         "instagram": "instagram",

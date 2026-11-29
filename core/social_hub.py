@@ -564,8 +564,26 @@ def _ig_api_send_dm(recipient: str, message: str) -> str | None:
             data = r_send.json()
             ack = receipt_id(data) if r_send.status_code == 200 else ""
             if ack:
+                state = "unchecked"  # confirmed | missing | unchecked
+                try:
+                    tid = str(thread_id or ((data.get("payload") or {}).get("thread_id")) or "")
+                    if tid and re.fullmatch(r"[A-Za-z0-9_-]+", tid):
+                        from core.instagram_direct import thread_contains
+                        chk = client.get(f"https://www.instagram.com/api/v1/direct_v2/threads/{tid}/",
+                                         params={"limit": "10"})
+                        body = chk.json() if chk.status_code == 200 else None
+                        if isinstance(body, dict) and isinstance((body.get("thread") or {}).get("items"), list):
+                            state = "confirmed" if thread_contains(body, ack, message) else "missing"
+                except Exception:
+                    state = "unchecked"
+                if state == "missing":
+                    return (f"Instagram acknowledged the message to @{clean_rec} ({ack}) but it could not be found in the "
+                            "conversation afterwards. NOT confirmed as delivered: tell the user to check the chat and do not "
+                            "say it was sent. No automatic retry was made.")
+                note = (" Confirmed present in the conversation." if state == "confirmed"
+                        else " (Instagram's receipt only; the conversation could not be re-read to double-check.)")
                 return (f"Sent Instagram message to @{clean_rec} (silently in the background). "
-                        f"Instagram acknowledgment: {ack}. This does not mean the recipient has read it.")
+                        f"Instagram acknowledgment: {ack}.{note} This does not mean the recipient has read it.")
             if isinstance(data, dict) and data.get("status") == "fail":
                 raise SendRejected("Instagram rejected the send. Open its HUD to check login, challenges or messaging restrictions; no automatic retry was made.")
             raise DeliveryUnknown("Instagram did not acknowledge the message. Delivery is unknown; check the chat in the HUD before retrying. No automatic retry was made.")
@@ -2668,6 +2686,61 @@ def _instagram_send_confirmation_required() -> bool:
         return False
 
 
+def _ig_inbox_threads() -> list:
+    cdict = _cookie_dict("instagram")
+    if "sessionid" not in cdict:
+        return []
+    with _ig_client(cdict) as client:
+        r = client.get("https://www.instagram.com/api/v1/direct_v2/inbox/",
+                       params={"limit": "50", "thread_message_limit": "0"})
+        if r.status_code != 200:
+            return []
+        return ((r.json().get("inbox") or {}).get("threads")) or []
+
+
+def _ig_open_thread_id() -> str:
+    from core.instagram_direct import thread_id_from_url
+    try:
+        for page in _CDP._list_page_targets():
+            tid = thread_id_from_url(str(page.get("url") or ""))
+            if tid:
+                return tid
+    except Exception:
+        pass
+    return ""
+
+
+def _ig_resolve_recipient(raw: str, threads_fn=None, open_thread_fn=None) -> tuple[str, str]:
+    """Turn "this chat" or a spoken name into an exact username, or explain why not.
+
+    Only existing one-to-one chats are searched. Several candidates are never
+    resolved: the caller gets a question listing them. The HUD confirmation
+    still shows the resolved @username before anything is sent.
+    """
+    from core.instagram_direct import is_this_chat, resolve_display_name, username_for_thread
+    try:
+        threads = (threads_fn or _ig_inbox_threads)()
+    except Exception:
+        threads = []
+    if is_this_chat(raw):
+        tid = (open_thread_fn or _ig_open_thread_id)()
+        if not tid:
+            return "", ("I can't see an open Instagram chat. Open the conversation in the HUD or give the exact @username. Nothing was sent.")
+        user = username_for_thread(threads, tid)
+        if not user:
+            return "", ("The open chat is a group or couldn't be matched to one person. Give the exact @username. Nothing was sent.")
+        return user, ""
+    if not threads:
+        return "", ""
+    status, value = resolve_display_name(threads, raw)
+    if status == "ok":
+        return str(value), ""
+    if status == "ambiguous":
+        names = ", ".join("@" + u for u in value[:6])
+        return "", f"More than one chat matches '{raw}': {names}. Ask the user which one. Nothing was sent."
+    return "", ""
+
+
 def stage_or_send_social_message(
     platform: str,
     recipient: str,
@@ -2689,7 +2762,10 @@ def stage_or_send_social_message(
         try:
             recipient = normalize_username(recipient)
         except RecipientError as exc:
-            return str(exc)
+            resolved, problem = _ig_resolve_recipient(recipient)
+            if not resolved:
+                return problem or str(exc)
+            recipient = resolved
     spec = SOCIAL_PLATFORMS[plat]
     ready, reason = _ensure_platform_ready(plat, auto_open_hud_login_if_needed=True)
     if not ready:

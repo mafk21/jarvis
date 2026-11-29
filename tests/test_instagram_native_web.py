@@ -109,6 +109,21 @@ class Page:
     def get_by_role(self, _role, name):
         return Locator(self, "message" if name.match("Message") else "send")
 
+    shows_sent_text = True
+
+    def get_by_text(self, _text, exact=False):
+        page = self
+
+        class _Hit:
+            @property
+            def last(self):
+                return self
+
+            def wait_for(self, state="visible", timeout=0):
+                if not page.shows_sent_text:
+                    raise TimeoutError("message never rendered")
+        return _Hit()
+
     def on(self, event, observer):
         assert event == "response"
         self.observer = observer
@@ -292,3 +307,14 @@ def test_hud_confirmation_native_send_with_real_playwright_loop(native, monkeypa
         assert "No automatic retry" in results[0]
     start_factory.assert_called_once()
     api.assert_called_once()
+
+
+def test_ack_without_message_in_dom_is_not_reported_as_sent():
+    from core.instagram_web import InstagramMessageRun
+    page = Page.__new__(Page)
+    page.shows_sent_text = False
+    run = InstagramMessageRun.__new__(InstagramMessageRun)
+    run.page, run.message = page, "hello there"
+    assert run.visible_in_chat() is False
+    page.shows_sent_text = True
+    assert run.visible_in_chat() is True

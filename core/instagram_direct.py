@@ -184,3 +184,72 @@ class InstagramSession:
         # In particular, do NOT catch a timeout here and submit via another path.
         result = self._fetch(url, "POST", data) if self.browser else self.http.post(url, data=data)
         return self._observe(result)
+
+
+# ── recipient resolution beyond exact handles (never silently picks) ────────
+_THIS_CHAT = re.compile(r"^\s*(this|the current|current|open|that)\s*(chat|conversation|thread|dm)\s*$|^\s*(here|this one)\s*$", re.I)
+
+
+def is_this_chat(text: str) -> bool:
+    return bool(_THIS_CHAT.match(str(text or "")))
+
+
+def thread_id_from_url(url: str) -> str:
+    parts = urlsplit(str(url or ""))
+    if parts.hostname not in ("instagram.com", "www.instagram.com"):
+        return ""
+    m = re.fullmatch(r"/direct/(?:e2ee/)?t/([A-Za-z0-9_-]+)/?", parts.path)
+    return m.group(1) if m else ""
+
+
+def _one_to_one(threads: list):
+    for t in threads:
+        users = t.get("users") or []
+        if len(users) == 1 and not t.get("is_group"):
+            yield t, users[0]
+
+
+def username_for_thread(threads: list, thread_id: str) -> str:
+    """Username of the 1:1 chat with this thread id, or '' (groups never resolve)."""
+    for t, user in _one_to_one(threads):
+        if str(t.get("thread_id") or "") == thread_id:
+            return str(user.get("username") or "").lower()
+    return ""
+
+
+def resolve_display_name(threads: list, name: str) -> tuple[str, object]:
+    """Match a spoken name against existing 1:1 chats only.
+
+    Returns ("ok", username), ("ambiguous", [usernames]) or ("none", None).
+    Exact (case/space-insensitive) full-name or username wins; otherwise a
+    whole-word match on the full name. More than one candidate is ambiguous.
+    """
+    needle = " ".join(unicodedata.normalize("NFKC", str(name or "")).casefold().split())
+    if len(needle) < 2:
+        return "none", None
+    exact, partial = [], []
+    for _t, user in _one_to_one(threads):
+        uname = str(user.get("username") or "").casefold()
+        full = " ".join(unicodedata.normalize("NFKC", str(user.get("full_name") or "")).casefold().split())
+        if not uname:
+            continue
+        if needle in (uname, full):
+            exact.append(uname)
+        elif full and needle in full.split():
+            partial.append(uname)
+    pool = sorted(set(exact)) or sorted(set(partial))
+    if len(pool) == 1:
+        return "ok", pool[0]
+    if pool:
+        return "ambiguous", pool
+    return "none", None
+
+
+def thread_contains(payload: dict, item_id: str, text: str) -> bool:
+    """Did a fetched thread payload really record our message (by id, else exact text from us)?"""
+    thread = (payload or {}).get("thread") if isinstance(payload, dict) else None
+    items = (thread or {}).get("items") or []
+    for item in items:
+        if item_id and str(item.get("item_id") or "") == str(item_id):
+            return True
+    return False

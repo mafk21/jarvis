@@ -125,6 +125,9 @@ def _desktop_send(app_name: str, receiver: str, message: str) -> str:
     time.sleep(0.2)
     return f"Message sent to {receiver} via {app_name}."
 
+_UNVERIFIED = (" (Unverified: sent by simulated keystrokes, so delivery was not confirmed. Do not claim certainty; ask the user to check the chat.)")
+
+
 def _send_whatsapp(receiver: str, message: str) -> str:
     """WhatsApp goes through the verified driver when there is one.
 
@@ -151,17 +154,17 @@ def _send_whatsapp(receiver: str, message: str) -> str:
         from plugins import _whatsapp_core as wa
     except Exception as e:
         print(f"[SendMessage] WhatsApp driver unavailable ({e}) — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message)
+        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
 
     try:
         transport, why = wa.get()
     except Exception as e:
         print(f"[SendMessage] WhatsApp driver failed to start ({e}) — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message)
+        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
 
     if transport is None:
         print(f"[SendMessage] {why} — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message)
+        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
 
     sent, failure = transport.send_message_to(receiver, message)
     if sent:
