@@ -509,8 +509,21 @@ class InstagramMessageRun:
         if not self.acknowledgments:
             raise DeliveryUnknown("Submission was attempted but no server receipt arrived. Check the chat before retrying. No automatic retry was made.")
         self.progress("acknowledged")
+        if not self.visible_in_chat():
+            return (f"Instagram acknowledged the send to @{self.username} ({self.acknowledgments[0]}) but the message "
+                    "did not appear in the open chat within 8 seconds. NOT confirmed as delivered: tell the user to look at "
+                    "the chat, and do not say it was sent. No automatic retry was made.")
         return (f"Sent Instagram message to @{self.username} through Instagram's own web composer. "
                 f"Instagram acknowledgment: {self.acknowledgments[0]}. This does not mean the recipient has read it.")
+
+    def visible_in_chat(self) -> bool:
+        """The sent text must really be rendered in the conversation, not just acknowledged."""
+        snippet = self.message.strip().splitlines()[0][:60]
+        try:
+            self.page.get_by_text(snippet, exact=False).last.wait_for(state="visible", timeout=8000)
+            return True
+        except Exception:
+            return False
 
     def failure_diagnostic(self):
         """Strict allowlist: never serialize DOM text, cookies, URLs or messages."""

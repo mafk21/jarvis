@@ -686,7 +686,8 @@ def test_zero_window_instagram_direct_http_api_inbox_read_and_send(isolated_soci
             if "/direct_v2/inbox/" in u:
                 return httpx.Response(200, json=fake_inbox_json)
             if "/direct_v2/threads/th_sarah_99/" in u:
-                return httpx.Response(200, json={"thread": fake_inbox_json["inbox"]["threads"][0]})
+                return httpx.Response(200, json={"thread": {**fake_inbox_json["inbox"]["threads"][0],
+                                                            "items": list(fake_inbox_json["inbox"]["threads"][0].get("items") or []) + ([{"item_id": "http-message-1"}] if sent_payloads else [])}})
             if "/news/inbox/" in u:
                 return httpx.Response(
                     200,

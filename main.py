@@ -2111,6 +2111,14 @@ class JarvisLive:
             pass
         if mem_str:
             parts.append(mem_str)
+        if not _private_session:
+            try:
+                from core.recall import context_for
+                _rc = context_for("")
+                if _rc:
+                    parts.append(_rc)
+            except Exception:
+                pass
         try:
             from memory.taste_manager import format_for_prompt
             taste_context = format_for_prompt()
@@ -3128,6 +3136,7 @@ class JarvisLive:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
                                 self._session_log.append(f"User: {full_in}")
+                                self._recall_observe("user", full_in)
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("user", full_in, speaker="You", channel="voice")
@@ -3157,6 +3166,7 @@ class JarvisLive:
                                 self._last_out_logged = full_out
                                 self.ui.write_log(f"{self._asst_name}: {full_out}")
                                 self._session_log.append(f"{self._asst_name}: {full_out}")
+                                self._recall_observe("assistant", full_out)
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("jarvis", full_out, speaker=self._asst_name, channel="voice")
@@ -3536,6 +3546,20 @@ class JarvisLive:
         asyncio.create_task(_deliver_news())
 
     # ── Session memory ──────────────────────────────────────────────────────────
+
+    def _recall_observe(self, role: str, text: str) -> None:
+        """Feed the layered recall store; skipped in incognito or when learning is off."""
+        try:
+            from core.session_privacy import enabled as _inc
+            if _inc():
+                return
+            from memory.config_manager import get_adaptive_learning_enabled
+            if not get_adaptive_learning_enabled():
+                return
+            from core.recall import observe_turn
+            observe_turn(role, text)
+        except Exception:
+            pass
 
     async def _save_session_summary(self) -> None:
         """Summarise the current session in 1-2 sentences and save to long_term.json."""

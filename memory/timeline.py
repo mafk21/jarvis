@@ -660,6 +660,14 @@ def unified_brain_search(query: str, limit: int = 8) -> str:
     q = (query or "").strip()
     sections: list[str] = []
 
+    try:
+        from core.recall import search as _recall_search
+        _hits = _recall_search(q, limit=5) if q else []
+        if _hits:
+            sections.append("[RECALL]\n" + "\n".join(f"  • [{h['layer']}] {h['text'][:280]}" for h in _hits))
+    except Exception:
+        pass
+
     mem_res = mm.search_memory(q, limit=limit)
     if mem_res and not mem_res.startswith(("Nothing stored", "I have not stored")):
         sections.append(f"[MEMORIES]\n{mem_res}")
