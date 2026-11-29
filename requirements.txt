@@ -34,13 +34,13 @@ playwright>=1.40,<2
 # eventually pin a fresh clone to a version YouTube has already broken, which is
 # the opposite of what bounds are for. Keep it current: pip install -U yt-dlp
 yt-dlp
-imageio-ffmpeg               # Bundled cross-platform ffmpeg binary for merging
+imageio-ffmpeg>=0.4.9,<1               # Bundled cross-platform ffmpeg binary for merging
                              # split MP4 video+audio & extracting MP3s across
                              # Instagram, YouTube, Snapchat, TikTok, Reddit & X
 
 # ── Automation / input control ────────────────────────────────────────────────
-pyautogui
-pyperclip
+pyautogui>=0.9.54,<1
+pyperclip>=1.8,<2
 
 # ── Vision & media ────────────────────────────────────────────────────────────
 pillow>=10,<14
@@ -49,8 +49,8 @@ mss>=9,<11
 
 # ── System, files & documents ─────────────────────────────────────────────────
 psutil>=5.9,<8
-send2trash                   # file_controller — recoverable deletes
-python-pptx                  # file_processor — presentation reading
+send2trash>=1.8,<3                   # file_controller — recoverable deletes
+python-pptx>=0.6.23,<2                  # file_processor — presentation reading
 
 # ── Remote dashboard (control from your phone) ────────────────────────────────
 fastapi>=0.110,<1
@@ -65,12 +65,12 @@ qrcode[pil]>=7,<9
 # it work on the next launch, not send you back to pip. Every one of these is
 # imported inside a try/except at the point of use, so an uninstalled extra
 # disables exactly one plugin and never touches the rest of the app.
-google-api-python-client     # gmail_control, calendar_control — OAuth
-google-auth-oauthlib         # gmail_control, calendar_control — OAuth
-tinytuya                     # home_assistant — Tuya / Smart Life bulbs
-paho-mqtt                    # printer_control — MQTT printers
-openpyxl                     # excel_writer — spreadsheet output
-youtube-transcript-api       # youtube_video — transcript fetch for summaries
+google-api-python-client>=2.100,<3     # gmail_control, calendar_control — OAuth
+google-auth-oauthlib>=1.0,<2         # gmail_control, calendar_control — OAuth
+tinytuya>=1.12,<2                     # home_assistant — Tuya / Smart Life bulbs
+paho-mqtt>=1.6,<3                    # printer_control — MQTT printers
+openpyxl>=3.1,<4                     # excel_writer — spreadsheet output
+youtube-transcript-api>=0.6,<2       # youtube_video — transcript fetch for summaries
 pygetwindow; sys_platform == "win32"  # Windows-only window geometry backend
 
 # ── Windows-only (pip skips these automatically on macOS / Linux) ─────────────
@@ -90,9 +90,9 @@ pywinauto;  sys_platform == "win32"
 ddgs>=9,<10                  # web_search — the maintained successor to
                              # duckduckgo-search, which is tried first and
                              # falls back to the old name automatically
-pdfplumber                   # file_processor — PDF text and tables
+pdfplumber>=0.10,<1                   # file_processor — PDF text and tables
 pypdf>=6.21.4                # file_processor — maintained PDF fallback reader
-python-docx                  # file_processor — .docx reading
+python-docx>=1.0,<2                  # file_processor — .docx reading
 nvidia-ml-py>=13.590.44      # maintained pynvml module for system_monitor + HUD GPU meter
 
 # ── Optional: heavy extras, install only if you want the feature ──────────────

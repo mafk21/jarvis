@@ -63,9 +63,33 @@ jobs:
         run: python -m pip install -r requirements.txt pytest pytest-asyncio pytest-github-actions-annotate-failures
       - run: python install_jarvis.py --check
       - name: Compile application modules
-        run: python -m compileall -q main.py ui.py install_jarvis.py core actions memory plugins
+        run: python -m compileall -q main.py ui.py install_jarvis.py core actions memory plugins dashboard auth smart_home marketplace
       - name: Platform, startup, security, and desktop routing regressions
         run: python -m pytest tests/test_cross_platform_runtime.py tests/test_device_management.py tests/test_startup_config_contract.py tests/test_security_vault_portals.py tests/test_companion_os_voice_parity.py -q --disable-warnings
+  full-suite:
+    # Runs every test, not only the five regression files above. Advisory until it has been green on a clean runner.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    env:
+      QT_QPA_PLATFORM: offscreen
+      JARVIS_HUD_NO_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Native Linux runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 libgl1 libegl1 libxkbcommon-x11-0
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements.txt pytest pytest-asyncio
+      - name: Full test suite (real-browser tests excluded)
+        run: python -m pytest tests -q --disable-warnings --ignore=tests/test_instagram_real_browser.py --ignore=tests/test_social_cdp_event_loop.py
   hud:
     runs-on: ubuntu-latest
     steps:
