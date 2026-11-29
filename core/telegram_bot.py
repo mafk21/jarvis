@@ -154,7 +154,6 @@ def handle_inbound(text: str, user_id: int = 0, player=None, loop=None) -> str:
         return f"(telegram error: {e})"
 
 def _poll_loop(receive_callback=None):
-    global _running
     cfg=_cfg()
     token=cfg["token"]
     if not token:

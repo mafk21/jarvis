@@ -509,7 +509,7 @@ def format_memory_for_prompt(memory: dict | None) -> str:
             rest.append((updated, cat, key, val))
     rest.sort(key=lambda t: t[0], reverse=True)
 
-    used    = sum(len(l) + 1 for l in core_lines)
+    used    = sum(len(ln) + 1 for ln in core_lines)
     shown: dict[str, list[str]] = {}
     overflow: dict[str, list[str]] = {}
 

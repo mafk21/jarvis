@@ -25,7 +25,8 @@ class SilentAskHotkey:
             return self.scope
         try:
             import ctypes
-            ctypes.windll.user32.GetAsyncKeyState
+            if not hasattr(ctypes.windll.user32, "GetAsyncKeyState"):
+                raise AttributeError("GetAsyncKeyState")
         except Exception:
             self.scope = "window"
             return self.scope

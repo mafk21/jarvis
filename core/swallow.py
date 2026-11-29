@@ -45,7 +45,7 @@ def recent(limit: int = 50) -> list[dict]:
 
 def counts() -> dict[str, int]:
     with _LOCK:
-        return {f"{m}:{l} {t}": n for (m, l, t), n in _SEEN.items()}
+        return {f"{m}:{ln} {t}": n for (m, ln, t), n in _SEEN.items()}
 
 
 def reset() -> None:

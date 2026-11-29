@@ -26,7 +26,7 @@ import urllib.request
 import webbrowser
 from collections import deque
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, ClassVar
 from core.swallow import note as _note_swallowed
 
 try:
@@ -882,7 +882,7 @@ class ApexHudBridge:
         except Exception as exc:
             return 400, {"ok": False, "error": str(exc)}
 
-    _ACTION_ROUTES: dict[str, tuple[str, ...]] = {
+    _ACTION_ROUTES: ClassVar[dict[str, tuple[str, ...]]] = {
         'save_api_key': ('_act_save_api_key',),
         'save_ai_providers': ('_act_save_api_key',),
         'save_integrations': ('_act_save_integrations',),
@@ -1156,7 +1156,7 @@ class ApexHudBridge:
                 payload if isinstance(payload, dict) else {}
             )
             if ui is not None:
-                setattr(ui, "_integrations_ready", True)
+                ui._integrations_ready = True
             if win is not None and hasattr(win, "mark_integrations_done"):
                 self._invoke_qt(win.mark_integrations_done)
             saved_list = res.get("saved") or []
@@ -1177,7 +1177,7 @@ class ApexHudBridge:
         if action == "skip_integrations":
             cfg.save_integrations_onboarding_done(True)
             if ui is not None:
-                setattr(ui, "_integrations_ready", True)
+                ui._integrations_ready = True
             if win is not None and hasattr(win, "mark_integrations_done"):
                 self._invoke_qt(win.mark_integrations_done)
             self.push_log(
@@ -1645,7 +1645,7 @@ class ApexHudBridge:
             prev_voice = cfg.get_voice()
             res = cfg.save_persona(raw_p, req_voice or None)
             if ui is not None:
-                setattr(ui, "_persona_selected", True)
+                ui._persona_selected = True
                 if hasattr(ui, "apply_persona_visuals"):
                     self._invoke_qt(
                         lambda p=res["persona"], c=res["ui_color"]: ui.apply_persona_visuals(p, c)
