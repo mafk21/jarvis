@@ -128,6 +128,12 @@ def _desktop_send(app_name: str, receiver: str, message: str) -> str:
 _UNVERIFIED = (" (Unverified: sent by simulated keystrokes, so delivery was not confirmed. Do not claim certainty; ask the user to check the chat.)")
 
 
+def _not_sent(app: str, receiver: str, why: str) -> str:
+    return (f"The message to {receiver} was NOT sent on {app}: {why}. "
+            f"Tell the user plainly that it was not sent, and why - do not "
+            f"say it was sent.")
+
+
 def _send_whatsapp(receiver: str, message: str) -> str:
     """WhatsApp goes through the verified driver when there is one.
 
@@ -144,27 +150,25 @@ def _send_whatsapp(receiver: str, message: str) -> str:
     before it says "sent". Using it here costs nothing and removes the one
     failure that matters — a message reported as delivered that never left.
 
-    The blind path stays as the fallback for a machine where the driver cannot
-    run at all (the plugin file removed, a missing dependency, no WhatsApp).
-    But once the driver HAS run, its answer stands: falling back after it
-    refused to send is how a message ends up typed into the wrong
-    conversation, which is worse than not sending it.
+    There is no blind fallback any more. If the driver cannot run, the message
+    is NOT sent and the user is told why. A message typed into the wrong window
+    is worse than a message that waits.
     """
     try:
         from plugins import _whatsapp_core as wa
     except Exception as e:
-        print(f"[SendMessage] WhatsApp driver unavailable ({e}) — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
+        print(f"[SendMessage] WhatsApp driver unavailable ({e}) - refusing blind send.")
+        return _not_sent("WhatsApp", receiver, f"the WhatsApp driver is unavailable ({e})")
 
     try:
         transport, why = wa.get()
     except Exception as e:
-        print(f"[SendMessage] WhatsApp driver failed to start ({e}) — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
+        print(f"[SendMessage] WhatsApp driver failed to start ({e}) - refusing blind send.")
+        return _not_sent("WhatsApp", receiver, f"the WhatsApp driver failed to start ({e})")
 
     if transport is None:
-        print(f"[SendMessage] {why} — typing blind.")
-        return _desktop_send("WhatsApp", receiver, message) + _UNVERIFIED
+        print(f"[SendMessage] {why} - refusing blind send.")
+        return _not_sent("WhatsApp", receiver, str(why or "no verified WhatsApp transport"))
 
     sent, failure = transport.send_message_to(receiver, message)
     if sent:
@@ -174,14 +178,14 @@ def _send_whatsapp(receiver: str, message: str) -> str:
             f"say it was sent.")
 
 def _send_telegram(receiver: str, message: str) -> str:
-    return _desktop_send("Telegram", receiver, message)
+    return _desktop_send("Telegram", receiver, message) + _UNVERIFIED
 
 def _send_signal(receiver: str, message: str) -> str:
-    return _desktop_send("Signal", receiver, message)
+    return _desktop_send("Signal", receiver, message) + _UNVERIFIED
 
 
 def _send_discord(receiver: str, message: str) -> str:
-    return _desktop_send("Discord", receiver, message)
+    return _desktop_send("Discord", receiver, message) + _UNVERIFIED
 
 
 def _send_instagram(receiver: str, message: str) -> str:
@@ -215,7 +219,7 @@ def _send_messenger(receiver: str, message: str) -> str:
     pyautogui.press("enter")
     time.sleep(0.3)
 
-    return f"Message sent to {receiver} via Messenger."
+    return f"Message sent to {receiver} via Messenger." + _UNVERIFIED
 
 _PLATFORM_MAP = [
     ({"whatsapp", "wp", "wapp"},              _send_whatsapp),
