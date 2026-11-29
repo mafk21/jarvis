@@ -22,6 +22,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
+from core.safe_url import safe_urlopen
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CUSTOM_TOOLS_FILE = BASE_DIR / "memory" / "custom_tools.json"
@@ -170,7 +171,7 @@ def invoke_rest_connector(
 
     req = urllib.request.Request(final_url, data=raw_body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=18.0) as resp:
+        with safe_urlopen(req, timeout=18.0) as resp:
             body_txt = resp.read(16384).decode("utf-8", errors="replace")
             return f"[{resp.status}] {body_txt[:4000]}"
     except urllib.error.HTTPError as e:
@@ -262,7 +263,7 @@ def _mcp_rpc_http(server: dict[str, Any], method: str, params: dict[str, Any]) -
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=18.0) as resp:
+    with safe_urlopen(req, timeout=18.0) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
