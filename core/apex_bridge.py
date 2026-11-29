@@ -873,11 +873,172 @@ class ApexHudBridge:
         except Exception as exc:
             return 400, {"ok": False, "error": str(exc)}
 
+    _ACTION_ROUTES: dict[str, tuple[str, ...]] = {
+        'save_api_key': ('_act_save_api_key',),
+        'save_ai_providers': ('_act_save_api_key',),
+        'save_integrations': ('_act_save_integrations',),
+        'skip_integrations': ('_act_skip_integrations',),
+        'taste_profile': ('_act_taste_profile',),
+        'installation_lifecycle': ('_act_installation_lifecycle',),
+        'system_doctor': ('_act_system_doctor',),
+        'desktop_shortcut': ('_act_desktop_shortcut',),
+        'disconnect_integration': ('_act_disconnect_integration',),
+        'social_open_hud': ('_act_social_open_hud',),
+        'social_close_hud': ('_act_social_close_hud',),
+        'social_connect_web': ('_act_social_connect_web',),
+        'social_import_cookies': ('_act_social_import_cookies',),
+        'start_google_oauth': ('_act_start_google_oauth',),
+        'text_command': ('_act_text_command',),
+        'orb_tap': ('_act_orb_tap',),
+        'retry_connection': ('_act_retry_connection',),
+        'toggle_mute': ('_act_toggle_mute',),
+        'toggle_pause': ('_act_toggle_pause',),
+        'interrupt': ('_act_interrupt',),
+        'stop_all': ('_act_stop_all',),
+        'set_background_surface': ('_act_set_background_surface',),
+        'set_startup_view': ('_act_set_startup_view',),
+        'enter_background_mode': ('_act_enter_background_mode',),
+        'exit_background_mode': ('_act_exit_background_mode',),
+        'video_ended': ('_act_video_ended',),
+        'video_close': ('_act_video_close',),
+        'video_mute': ('_act_video_mute',),
+        'video_next': ('_act_video_next',),
+        'video_prev': ('_act_video_prev',),
+        'video_jump': ('_act_video_jump',),
+        'region_capture': ('_act_region_capture',),
+        'remote_qr': ('_act_remote_qr',),
+        'set_persona': ('_act_set_persona',),
+        'set_voice': ('_act_set_voice',),
+        'set_audio_devices': ('_act_set_audio_devices',),
+        'set_barge': ('_act_set_barge',),
+        'set_grace': ('_act_set_grace',),
+        'confirm_decision': ('_act_confirm_decision',),
+        'browser_companion_pair': ('_act_browser_companion_pair',),
+        'browser_companion_status': ('_act_browser_companion_status',),
+        'browser_companion_revoke': ('_act_browser_companion_revoke',),
+        'browser_companion_context': ('_act_browser_companion_context',),
+        'phone_devices_status': ('_act_phone_devices_status',),
+        'phone_device_revoke': ('_act_phone_device_revoke',),
+        'phone_devices_revoke_all': ('_act_phone_devices_revoke_all',),
+        'local_voice_diagnostics': ('_act_local_voice_diagnostics',),
+        'local_voice_install': ('_act_local_voice_install',),
+        'owner_auth_status': ('_act_owner_auth_status',),
+        'owner_auth_save': ('_act_owner_auth_save',),
+        'workflow_review_status': ('_act_workflow_review_status',),
+        'strategy_experiments_status': ('_act_strategy_experiments_status',),
+        'strategy_experiments_enable': ('_act_strategy_experiments_enable',),
+        'smart_home_status': ('_act_smart_home_status',),
+        'smart_home_configure': ('_act_smart_home_configure',),
+        'smart_home_discover': ('_act_smart_home_discover',),
+        'smart_home_undo': ('_act_smart_home_undo',),
+        'smart_home_disconnect': ('_act_smart_home_disconnect',),
+        'provider_routing_get': ('_act_provider_routing_get',),
+        'provider_routing_save': ('_act_provider_routing_save',),
+        'gaming_mode_get': ('_act_gaming_mode_get',),
+        'gaming_mode_save': ('_act_gaming_mode_save',),
+        'vision_policy_get': ('_act_vision_policy_get',),
+        'vision_policy_save': ('_act_vision_policy_save',),
+        'vision_history_clear': ('_act_vision_history_clear',),
+        'incognito_status': ('_act_incognito_status',),
+        'incognito_set': ('_act_incognito_set',),
+        'experience_profile_get': ('_act_experience_profile_get',),
+        'experience_profile_save': ('_act_experience_profile_save',),
+        'proactive_policy_get': ('_act_proactive_policy_get',),
+        'proactive_history_clear': ('_act_proactive_history_clear',),
+        'proactive_policy_save': ('_act_proactive_policy_save',),
+        'brain_get': ('_act_brain_get',),
+        'brain_search': ('_act_brain_search',),
+        'brain_save_memory': ('_act_brain_save_memory',),
+        'brain_edit_memory': ('_act_brain_edit_memory',),
+        'brain_set_memory_lifecycle': ('_act_brain_set_memory_lifecycle',),
+        'brain_pin_memory': ('_act_brain_pin_memory',),
+        'brain_resolve_conflict': ('_act_brain_resolve_conflict',),
+        'brain_export_memories': ('_act_brain_export_memories',),
+        'brain_forget_memory': ('_act_brain_forget_memory',),
+        'brain_clear_memories': ('_act_brain_clear_memories',),
+        'brain_upload_file': ('_act_brain_upload_file',),
+        'brain_read_file': ('_act_brain_read_file',),
+        'brain_delete_file': ('_act_brain_delete_file',),
+        'brain_delete_turn': ('_act_brain_delete_turn',),
+        'brain_clear_timeline': ('_act_brain_clear_timeline',),
+        'brain_pin_output': ('_act_brain_pin_output',),
+        'brain_delete_output': ('_act_brain_delete_output',),
+        'brain_set_privacy': ('_act_brain_set_privacy',),
+        'brain_import_json': ('_act_brain_import_json',),
+        'activity_get': ('_act_activity_get',),
+        'spawn_worker': ('_act_spawn_worker',),
+        'step_worker': ('_act_step_worker',),
+        'complete_worker': ('_act_complete_worker',),
+        'long_task_control': ('_act_long_task_control',),
+        'cancel_worker': ('_act_cancel_worker',),
+        'clear_completed_workers': ('_act_clear_completed_workers',),
+        'studio_get': ('_act_studio_get',),
+        'studio_save_interview': ('_act_studio_save_interview',),
+        'studio_add_rule': ('_act_studio_add_rule',),
+        'studio_delete_rule': ('_act_studio_delete_rule',),
+        'studio_save_companion': ('_act_studio_save_companion',),
+        'studio_delete_companion': ('_act_studio_delete_companion',),
+        'studio_activate_companion': ('_act_studio_activate_companion',),
+        'studio_save_skill': ('_act_studio_save_skill',),
+        'studio_delete_skill': ('_act_studio_delete_skill',),
+        'studio_save_theme': ('_act_studio_save_theme',),
+        'auto_get': ('_act_auto_get',),
+        'auto_save': ('_act_auto_save',),
+        'auto_toggle': ('_act_auto_toggle',),
+        'auto_delete': ('_act_auto_delete',),
+        'auto_run_now': ('_act_auto_run_now',),
+        'rest_save': ('_act_rest_save',),
+        'rest_delete': ('_act_rest_delete',),
+        'rest_test': ('_act_rest_test',),
+        'mcp_save': ('_act_mcp_save',),
+        'mcp_delete': ('_act_mcp_delete',),
+        'mcp_discover': ('_act_mcp_discover',),
+        'mcp_call': ('_act_mcp_call',),
+        'dev_run': ('_act_dev_run',),
+        'dev_stdin': ('_act_dev_stdin',),
+        'dev_stop': ('_act_dev_stop',),
+        'dev_tree': ('_act_dev_tree',),
+        'dev_read_file': ('_act_dev_read_file',),
+        'dev_diffs': ('_act_dev_diffs',),
+        'security_get': ('_act_security_get',),
+        'vault_rotate_key': ('_act_vault_rotate_key',),
+        'vault_encrypt_config': ('_act_vault_encrypt_config',),
+        'audit_verify': ('_act_audit_verify',),
+        'audit_search': ('_act_audit_search',),
+        'portal_create': ('_act_portal_create',),
+        'portal_revoke': ('_act_portal_revoke',),
+        'portal_revoke_all': ('_act_portal_revoke_all',),
+    }
+
     def handle_action(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Route a HUD action to its handler (see _ACTION_ROUTES).
+
+        Each handler returns a result dict, or None when it does not apply, in
+        which case the next handler registered for the same action is tried.
+        """
         action = str(data.get("action") or "").strip()
         ui = self._ui
         win = getattr(ui, "_win", None) if ui is not None else None
+        for name in self._ACTION_ROUTES.get(action, ()):
+            result = getattr(self, name)(data, action, ui, win)
+            if result is not None:
+                return result
+        return {"ok": False, "error": f"Unknown action: {action}"}
 
+    def _auto_state(self) -> dict[str, Any]:
+        return {
+            "automations": automations.list_automations(),
+            "rest_connectors": mcp_adapter.list_rest_connectors(),
+            "mcp_servers": mcp_adapter.list_mcp_servers(),
+            "available_tools": sorted(set(TOOL_NODE_MAP.keys())),
+        }
+
+    def _sec_snap(self) -> dict[str, Any]:
+        return security_vault.get_security_snapshot(
+            accounts.ACCOUNTS_FILE, cfg.CONFIG_FILE
+        )
+
+    def _act_save_api_key(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action in ("save_api_key", "save_ai_providers"):
             single_key = str(data.get("key") or "").strip()
             g_key = str(data.get("gemini_key") or "").strip()
@@ -978,6 +1139,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "active_engine": active_eng, "provider": cfg.get_provider()}
 
+    def _act_save_integrations(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "save_integrations":
             was_live = self._is_persona_chosen()
             payload = data.get("integrations")
@@ -1002,6 +1164,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return res
 
+    def _act_skip_integrations(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "skip_integrations":
             cfg.save_integrations_onboarding_done(True)
             if ui is not None:
@@ -1014,6 +1177,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "summary": accounts.get_integrations_status_summary()}
 
+    def _act_taste_profile(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "taste_profile":
             operation = str(data.get("operation") or "get").strip().lower()
             try:
@@ -1053,6 +1217,7 @@ class ApexHudBridge:
                     "taste_profile": taste_manager.status(),
                 }
 
+    def _act_installation_lifecycle(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "installation_lifecycle":
             from core.system_doctor import installation_identity
             from core import installation_registry
@@ -1069,6 +1234,7 @@ class ApexHudBridge:
                 return {"ok": True, "message": message, "lifecycle": installation_registry.status(identity.installation_id)}
             return {"ok": True, "identity": identity.__dict__, "lifecycle": installation_registry.status(identity.installation_id)}
 
+    def _act_system_doctor(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "system_doctor":
             operation = str(data.get("operation") or "run").strip().lower()
             try:
@@ -1118,6 +1284,7 @@ class ApexHudBridge:
                     "error": f"System Doctor failed safely ({type(exc).__name__}).",
                 }
 
+    def _act_desktop_shortcut(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "desktop_shortcut":
             operation = str(data.get("operation") or "status").strip().lower()
             try:
@@ -1141,6 +1308,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(snapshot)
             return result
 
+    def _act_disconnect_integration(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "disconnect_integration":
             svc = str(data.get("service") or "").strip().lower()
             if svc == "google":
@@ -1162,6 +1330,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "summary": accounts.get_integrations_status_summary()}
 
+    def _act_social_open_hud(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "social_open_hud":
             from core.social_hub import open_social_in_hud
 
@@ -1171,12 +1340,14 @@ class ApexHudBridge:
             res_hud = open_social_in_hud(plat, view=view, layout=layout or "mobile")
             return {**res_hud, "summary": accounts.get_integrations_status_summary()}
 
+    def _act_social_close_hud(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "social_close_hud":
             from core.social_hub import close_social_hud
 
             close_social_hud()
             return {"ok": True}
 
+    def _act_social_connect_web(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "social_connect_web":
             from core.social_hub import start_social_login
 
@@ -1201,6 +1372,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {**res_soc, "summary": accounts.get_integrations_status_summary()}
 
+    def _act_social_import_cookies(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "social_import_cookies":
             from core.social_hub import import_cookies_from_browser
 
@@ -1236,6 +1408,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {**res_imp, "summary": accounts.get_integrations_status_summary()}
 
+    def _act_start_google_oauth(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "start_google_oauth":
             cid = str(data.get("client_id") or "").strip()
             csec = str(data.get("client_secret") or "").strip()
@@ -1252,6 +1425,7 @@ class ApexHudBridge:
             auth_url = accounts.build_google_oauth_url(cid, redirect_uri)
             return {"ok": True, "auth_url": auth_url, "redirect_uri": redirect_uri}
 
+    def _act_text_command(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "text_command":
             txt = str(data.get("text") or "").strip()
             if txt:
@@ -1274,6 +1448,7 @@ class ApexHudBridge:
                         _note_swallowed(__name__, _swallowed)
             return {"ok": True}
 
+    def _act_orb_tap(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "orb_tap":
             with self._lock:
                 cur = self._raw_state
@@ -1294,6 +1469,7 @@ class ApexHudBridge:
                     threading.Thread(target=ptt_cb, daemon=True).start()
             return {"ok": True}
 
+    def _act_retry_connection(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "retry_connection":
             retry = getattr(ui, "retry_live_connection", None) if ui is not None else None
             if not callable(retry):
@@ -1301,12 +1477,14 @@ class ApexHudBridge:
             retry()
             return {"ok": True, "message": "Retrying the live AI connection."}
 
+    def _act_toggle_mute(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "toggle_mute" and ui is not None:
             new_muted = not self._is_muted()
             self._invoke_qt(lambda: setattr(ui, "muted", new_muted))
             self.push_state("MUTED" if new_muted else "LISTENING")
             return {"ok": True, "muted": new_muted}
 
+    def _act_toggle_pause(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "toggle_pause":
             cb = getattr(ui, "on_pause_toggle", None) if ui is not None else None
             if callable(cb):
@@ -1323,6 +1501,7 @@ class ApexHudBridge:
             self.push_state("PAUSED" if paused else "LISTENING")
             return {"ok": True, "paused": paused}
 
+    def _act_interrupt(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "interrupt" and ui is not None:
             cb = getattr(ui, "on_interrupt", None)
             if callable(cb):
@@ -1330,6 +1509,7 @@ class ApexHudBridge:
             self.push_state("LISTENING")
             return {"ok": True}
 
+    def _act_stop_all(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "stop_all":
             if ui is not None and callable(getattr(ui, "on_stop_all", None)):
                 ui.on_stop_all()
@@ -1338,6 +1518,7 @@ class ApexHudBridge:
             self.push_state("LISTENING")
             return {"ok": True}
 
+    def _act_set_background_surface(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_background_surface":
             from memory.config_manager import save_background_surface
 
@@ -1347,6 +1528,7 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "background_surface": surface}
 
+    def _act_set_startup_view(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_startup_view":
             from memory.config_manager import save_startup_view_preference
 
@@ -1356,6 +1538,7 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "startup_view": {"prompted": True, "view": view}}
 
+    def _act_enter_background_mode(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "enter_background_mode":
             self._background_mode = True
             if self._close_timer is not None:
@@ -1375,6 +1558,7 @@ class ApexHudBridge:
                 "native_dock": native_dock,
             }
 
+    def _act_exit_background_mode(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "exit_background_mode":
             self._background_mode = False
             if ui is not None and callable(getattr(ui, "exit_background_mode", None)):
@@ -1382,6 +1566,7 @@ class ApexHudBridge:
             self.notify_background_mode(False, native_dock=False)
             return {"ok": True, "background_mode": False}
 
+    def _act_video_ended(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_ended":
             # Completion is accepted only from the local HUD's real media-ended
             # event. Matching and deduplication happen in the durable manager.
@@ -1396,6 +1581,7 @@ class ApexHudBridge:
             matched = self._long_tasks.signal_media_ended(event)
             return {"ok": True, "completed_tasks": matched}
 
+    def _act_video_close(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_close":
             if ui is not None and callable(getattr(ui, "stop_video", None)):
                 ui.stop_video()
@@ -1403,6 +1589,7 @@ class ApexHudBridge:
                 self.stop_video()
             return {"ok": True}
 
+    def _act_video_mute(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_mute":
             muted_flag = bool(data.get("muted", True))
             if ui is not None and callable(getattr(ui, "set_video_muted", None)):
@@ -1411,31 +1598,37 @@ class ApexHudBridge:
                 self.set_video_muted(muted_flag)
             return {"ok": True, "muted": muted_flag}
 
+    def _act_video_next(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_next":
             threading.Thread(target=self.step_video_queue, args=(1,), daemon=True).start()
             return {"ok": True}
 
+    def _act_video_prev(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_prev":
             threading.Thread(target=self.step_video_queue, args=(-1,), daemon=True).start()
             return {"ok": True}
 
+    def _act_video_jump(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "video_jump":
             idx = int(data.get("index", 0))
             threading.Thread(target=self.jump_video_queue, args=(idx,), daemon=True).start()
             return {"ok": True, "index": idx}
 
+    def _act_region_capture(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "region_capture" and win is not None:
             if ui is not None and getattr(ui, "_on_region_capture", None) and not getattr(win, "_on_region_capture", None):
                 win._on_region_capture = ui._on_region_capture
             self._invoke_qt(win._start_region_pick)
             return {"ok": True}
 
+    def _act_remote_qr(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "remote_qr" and ui is not None:
             cb = getattr(ui, "on_remote_clicked", None)
             if callable(cb):
                 threading.Thread(target=cb, daemon=True).start()
             return {"ok": True}
 
+    def _act_set_persona(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_persona":
             raw_p = str(data.get("persona") or "male").strip().lower()
             req_voice = str(data.get("voice") or "").strip()
@@ -1458,6 +1651,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, **res}
 
+    def _act_set_voice(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_voice":
             v = str(data.get("voice") or "").strip()
             if v in cfg.AVAILABLE_VOICES:
@@ -1468,6 +1662,7 @@ class ApexHudBridge:
                 self._broadcast_threadsafe(self.snapshot())
             return {"ok": True}
 
+    def _act_set_audio_devices(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_audio_devices":
             in_dev = str(data.get("input_device") or "")
             out_dev = str(data.get("output_device") or "")
@@ -1492,6 +1687,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True}
 
+    def _act_set_barge(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_barge":
             enabled = bool(data.get("enabled", True))
             cfg.save_barge_in_enabled(enabled)
@@ -1506,6 +1702,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True}
 
+    def _act_set_grace(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "set_grace":
             sec = max(2, min(30, int(data.get("seconds") or 8)))
             cfg.save_grace_period(sec)
@@ -1514,6 +1711,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True}
 
+    def _act_confirm_decision(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "confirm_decision":
             approved = data.get("approved", False)
             if not isinstance(approved, bool):
@@ -1522,50 +1720,61 @@ class ApexHudBridge:
             self.hide_confirm()
             return {"ok": True}
 
+    def _act_browser_companion_pair(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "browser_companion_pair":
             from core.browser_companion import pairing_token, status
             return {"ok": True, "token": pairing_token(), "status": status(), "extension_path": str((Path(__file__).resolve().parent.parent / "browser_extension").resolve())}
 
+    def _act_browser_companion_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "browser_companion_status":
             from core.browser_companion import status
             return {"ok": True, "status": status(), "extension_path": str((Path(__file__).resolve().parent.parent / "browser_extension").resolve())}
 
+    def _act_browser_companion_revoke(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "browser_companion_revoke":
             from core.browser_companion import revoke
             revoke()
             return {"ok": True, "message": "Browser companion access revoked."}
 
+    def _act_browser_companion_context(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "browser_companion_context":
             from core.browser_companion import current_context
             context = current_context(clear=bool(data.get("clear", False)))
             return {"ok": bool(context), "context": context}
 
+    def _act_phone_devices_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "phone_devices_status":
             from core.telegram_bot import paired_devices
             return {"ok":True,"devices":paired_devices()}
 
+    def _act_phone_device_revoke(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "phone_device_revoke":
             from core.telegram_bot import revoke_device
             try: ok=revoke_device(int(data.get('device_id')))
             except (TypeError,ValueError): ok=False
             return {"ok":ok,"message":"Phone access revoked." if ok else "Paired phone was not found."}
 
+    def _act_phone_devices_revoke_all(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "phone_devices_revoke_all":
             from core.telegram_bot import revoke_all_devices
             count=revoke_all_devices(); return {"ok":True,"message":f"Revoked {count} paired phone device(s)."}
 
+    def _act_local_voice_diagnostics(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "local_voice_diagnostics":
             from core.local_voice_setup import diagnostics
             return {"ok":True,"voice_setup":diagnostics()}
 
+    def _act_local_voice_install(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "local_voice_install":
             from core.local_voice_setup import install
             result=install(); return {"ok":result["ok"],"voice_setup":result.get("diagnostics",{}),"message":"Offline voice stack installed and checked." if result["ok"] else result["error"]}
 
+    def _act_owner_auth_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "owner_auth_status":
             from core.owner_auth import available, policy
             return {"ok":True,"available":available(),"policy":policy()}
 
+    def _act_owner_auth_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "owner_auth_save":
             from core.owner_auth import available, save_policy
             enabled=bool(data.get("enabled",False))
@@ -1573,48 +1782,58 @@ class ApexHudBridge:
             saved=save_policy(enabled,data.get("risks") if isinstance(data.get("risks"),list) else [],data.get("permissions") if isinstance(data.get("permissions"),list) else [])
             return {"ok":True,"policy":saved,"message":"Owner authorization policy saved."}
 
+    def _act_workflow_review_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "workflow_review_status":
             from core.workflow_reviewer import latest_review
             return {"ok":True,"review":latest_review()}
 
+    def _act_strategy_experiments_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "strategy_experiments_status":
             from core.strategy_experiments import snapshot
             return {"ok":True,"experiments":snapshot()}
 
+    def _act_strategy_experiments_enable(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "strategy_experiments_enable":
             from core.strategy_experiments import set_enabled, snapshot
             set_enabled(bool(data.get("enabled",False))); return {"ok":True,"experiments":snapshot()}
 
+    def _act_smart_home_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "smart_home_status":
             from core.smart_home import status
             return {"ok": True, "smart_home": status()}
 
+    def _act_smart_home_configure(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "smart_home_configure":
             from core.smart_home import configure
             try: result=configure(str(data.get("url") or ""),str(data.get("token") or ""),data.get("entities") if isinstance(data.get("entities"),list) else [])
             except Exception as exc: return {"ok":False,"error":str(exc)}
             return {"ok":True,"smart_home":result,"message":"Home Assistant credentials encrypted and permissions saved."}
 
+    def _act_smart_home_discover(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "smart_home_discover":
             from core.smart_home import discover
             try: entities=discover()
             except Exception as exc: return {"ok":False,"error":f"Home Assistant discovery failed: {type(exc).__name__}."}
             return {"ok":True,"entities":entities}
 
+    def _act_smart_home_undo(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "smart_home_undo":
             from core.smart_home import undo_last
             try: result=undo_last()
             except Exception as exc: return {"ok":False,"error":str(exc)}
             return {"ok":bool(result.get('verified')),"result":result,"message":"Previous smart-home state restored and verified." if result.get('verified') else "Undo was sent but could not be verified."}
 
+    def _act_smart_home_disconnect(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "smart_home_disconnect":
             from core.smart_home import disconnect
             disconnect(); return {"ok":True,"message":"Home Assistant disconnected and credentials removed."}
 
+    def _act_provider_routing_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "provider_routing_get":
             from core.provider_preferences import get
             return {"ok": True, "routing": get()}
 
+    def _act_provider_routing_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "provider_routing_save":
             from core.provider_preferences import save
             try:
@@ -1624,10 +1843,12 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "routing": routing}
 
+    def _act_gaming_mode_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "gaming_mode_get":
             from core.gaming_mode import refresh
             return {"ok": True, "gaming": refresh()}
 
+    def _act_gaming_mode_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "gaming_mode_save":
             from core.gaming_mode import refresh, save_policy
             games = data.get("games") or []
@@ -1638,10 +1859,12 @@ class ApexHudBridge:
             save_policy(bool(data.get("enabled", False)), games)
             return {"ok": True, "gaming": refresh(), "message": "Gaming Mode policy saved."}
 
+    def _act_vision_policy_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "vision_policy_get":
             from core.vision_policy import get_policy, history
             return {"ok": True, "policy": get_policy(), "history": history(100)}
 
+    def _act_vision_policy_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "vision_policy_save":
             from core.vision_policy import save_policy
             blocked = data.get("blocked_apps") or []
@@ -1656,15 +1879,18 @@ class ApexHudBridge:
             )
             return {"ok": True, "policy": policy, "message": "Screen and camera policy saved."}
 
+    def _act_vision_history_clear(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "vision_history_clear":
             from core.vision_policy import clear_history
             clear_history()
             return {"ok": True, "message": "Local access history cleared."}
 
+    def _act_incognito_status(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "incognito_status":
             from core.session_privacy import status
             return {"ok": True, "incognito": status()}
 
+    def _act_incognito_set(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "incognito_set":
             from core.session_privacy import set_enabled, status
             active = set_enabled(bool(data.get("enabled", False)))
@@ -1680,10 +1906,12 @@ class ApexHudBridge:
                 ),
             }
 
+    def _act_experience_profile_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "experience_profile_get":
             from core.experience import public_profile
             return {"ok": True, "profile": public_profile()}
 
+    def _act_experience_profile_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "experience_profile_save":
             from dataclasses import asdict
             from core.experience import save_profile
@@ -1700,16 +1928,19 @@ class ApexHudBridge:
                 "message": "Personality saved. It takes effect on the next voice session.",
             }
 
+    def _act_proactive_policy_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "proactive_policy_get":
             from dataclasses import asdict
             from core.proactive_permissions import history, load
             return {"ok": True, "policy": asdict(load()), "history": history()}
 
+    def _act_proactive_history_clear(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "proactive_history_clear":
             from core.proactive_permissions import clear_history
             clear_history()
             return {"ok": True, "message": "Proactive activity history cleared."}
 
+    def _act_proactive_policy_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "proactive_policy_save":
             from core.proactive_permissions import ProactivePolicy, save
             try:
@@ -1731,9 +1962,11 @@ class ApexHudBridge:
             save(policy)
             return {"ok": True, "message": "Proactive permissions updated."}
 
+    def _act_brain_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_get":
             return {"ok": True, "brain": timeline.get_brain_snapshot()}
 
+    def _act_brain_search(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_search":
             q = str(data.get("query") or "").strip()
             return {
@@ -1760,6 +1993,7 @@ class ApexHudBridge:
                 "outputs": timeline.list_outputs(q, limit=40),
             }
 
+    def _act_brain_save_memory(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_save_memory":
             cat = str(data.get("category") or "notes").strip().lower()
             key = str(data.get("key") or "").strip()
@@ -1771,6 +2005,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_edit_memory(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_edit_memory":
             cat = str(data.get("category") or "notes").strip().lower()
             key = str(data.get("key") or "").strip()
@@ -1781,6 +2016,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "value": value, "memories": mm.all_entries_for_ui()}
 
+    def _act_brain_set_memory_lifecycle(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_set_memory_lifecycle":
             cat = str(data.get("category") or "notes").strip().lower()
             key = str(data.get("key") or "").strip()
@@ -1791,6 +2027,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "lifecycle": lifecycle, "memories": mm.all_entries_for_ui()}
 
+    def _act_brain_pin_memory(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_pin_memory":
             from memory import memory_governance
             cat = str(data.get("category") or "notes").strip().lower()
@@ -1799,6 +2036,7 @@ class ApexHudBridge:
             return {"ok": not message.startswith("Memory not found"), "message": message,
                     "brain": timeline.get_brain_snapshot()}
 
+    def _act_brain_resolve_conflict(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_resolve_conflict":
             from memory import memory_governance
             cat = str(data.get("category") or "notes").strip().lower()
@@ -1810,10 +2048,12 @@ class ApexHudBridge:
             return {"ok": message.startswith("Resolved"), "message": message,
                     "brain": timeline.get_brain_snapshot()}
 
+    def _act_brain_export_memories(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_export_memories":
             from memory import memory_governance
             return {"ok": True, "export": memory_governance.export()}
 
+    def _act_brain_forget_memory(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_forget_memory":
             cat = str(data.get("category") or "notes").strip().lower()
             key = str(data.get("key") or "").strip()
@@ -1822,6 +2062,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_clear_memories(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_clear_memories":
             def _clear_memories():
                 message = mm.clear_all_memories()
@@ -1834,6 +2075,7 @@ class ApexHudBridge:
             )
             return {"ok": True, "pending_confirmation": True, "message": pending}
 
+    def _act_brain_upload_file(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_upload_file":
             fname = str(data.get("filename") or "note.md").strip()
             content_val = str(data.get("content") or "")
@@ -1845,11 +2087,13 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "file": rec, "brain": snap}
 
+    def _act_brain_read_file(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_read_file":
             fid = int(data.get("file_id") or 0)
             doc = timeline.read_knowledge_file(fid)
             return {"ok": doc is not None, "file": doc}
 
+    def _act_brain_delete_file(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_delete_file":
             fid = int(data.get("file_id") or 0)
             timeline.delete_knowledge_file(fid)
@@ -1857,6 +2101,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_delete_turn(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_delete_turn":
             mid = int(data.get("id") or 0)
             timeline.delete_timeline_message(mid)
@@ -1864,6 +2109,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_clear_timeline(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_clear_timeline":
             timeline.clear_timeline()
             with self._lock:
@@ -1872,11 +2118,13 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_pin_output(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_pin_output":
             oid = int(data.get("id") or 0)
             pinned = timeline.toggle_pin_output(oid)
             return {"ok": True, "pinned": pinned, "brain": timeline.get_brain_snapshot()}
 
+    def _act_brain_delete_output(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_delete_output":
             oid = int(data.get("id") or 0)
             timeline.delete_output(oid)
@@ -1884,6 +2132,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "brain": snap}
 
+    def _act_brain_set_privacy(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_set_privacy":
             if "personalization_enabled" in data:
                 cfg.save_personalization_enabled(bool(data["personalization_enabled"]))
@@ -1899,6 +2148,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "privacy": cfg.get_privacy_settings(), "brain": snap}
 
+    def _act_brain_import_json(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "brain_import_json":
             payload = data.get("payload")
             if not isinstance(payload, dict):
@@ -1908,11 +2158,11 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "restored": restored, "brain": snap}
 
-        # ── 3D World View Worker Orbs & Activity Timeline actions ─────────────
-
+    def _act_activity_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "activity_get":
             return {"ok": True, "workers": self.get_activity_snapshot()}
 
+    def _act_spawn_worker(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "spawn_worker":
             goal = str(data.get("goal") or "").strip()
             if not goal:
@@ -1930,6 +2180,7 @@ class ApexHudBridge:
                 self.push_tool_trace(tools)
             return {"ok": True, "worker_id": wid, "workers": self.get_activity_snapshot()}
 
+    def _act_step_worker(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "step_worker":
             wid = str(data.get("worker_id") or "").strip()
             step_act = str(data.get("step_action") or "step").strip()
@@ -1938,6 +2189,7 @@ class ApexHudBridge:
             ok = get_subagent_manager().add_step(wid, step_act, step_res)
             return {"ok": ok, "workers": self.get_activity_snapshot()}
 
+    def _act_complete_worker(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "complete_worker":
             wid = str(data.get("worker_id") or "").strip()
             res_txt = str(data.get("result") or "Completed.").strip()
@@ -1945,6 +2197,7 @@ class ApexHudBridge:
             ok = get_subagent_manager().complete(wid, res_txt)
             return {"ok": ok, "workers": self.get_activity_snapshot()}
 
+    def _act_long_task_control(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "long_task_control":
             task_id = str(data.get("task_id") or "").strip()
             operation = str(data.get("operation") or "status").strip().lower()
@@ -1966,6 +2219,7 @@ class ApexHudBridge:
             self.push_activity()
             return {"ok": ok, "task": self._long_tasks.get(task_id), "workers": self.get_activity_snapshot()}
 
+    def _act_cancel_worker(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "cancel_worker":
             wid = str(data.get("worker_id") or "").strip()
             cancelled = False
@@ -1993,6 +2247,7 @@ class ApexHudBridge:
                 self.push_log(f"SYS: Cancelled worker {wid}.")
             return {"ok": cancelled, "workers": self.get_activity_snapshot()}
 
+    def _act_clear_completed_workers(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "clear_completed_workers":
             removed = 0
             try:
@@ -2015,11 +2270,11 @@ class ApexHudBridge:
             self.push_activity()
             return {"ok": True, "removed": removed, "workers": self.get_activity_snapshot()}
 
-        # ── Behavior Interviews, Companions & Visual Skills/Themes Studio ─────
-
+    def _act_studio_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_get":
             return {"ok": True, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_save_interview(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_save_interview":
             answers = data.get("answers")
             iv = companions.save_behavior_interview(answers if isinstance(answers, dict) else {})
@@ -2029,16 +2284,19 @@ class ApexHudBridge:
                     threading.Thread(target=cb, daemon=True).start()
             return {"ok": True, "interview": iv, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_add_rule(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_add_rule":
             rule_txt = str(data.get("rule") or "").strip()
             companions.add_learned_rule(rule_txt)
             return {"ok": True, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_delete_rule(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_delete_rule":
             rid = str(data.get("rule_id") or "").strip()
             companions.delete_learned_rule(rid)
             return {"ok": True, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_save_companion(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_save_companion":
             try:
                 comp = companions.save_companion(data.get("companion") if isinstance(data.get("companion"), dict) else data)
@@ -2046,12 +2304,14 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "companion": comp, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_delete_companion(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_delete_companion":
             cid = str(data.get("companion_id") or "").strip()
             companions.delete_companion(cid)
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_activate_companion(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_activate_companion":
             cid = str(data.get("companion_id") or "default").strip()
             comp = companions.set_active_companion(cid)
@@ -2063,6 +2323,7 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "active_companion": comp, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_save_skill(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_save_skill":
             try:
                 res = companions.save_custom_skill(
@@ -2074,11 +2335,13 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, **res, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_delete_skill(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_delete_skill":
             sname = str(data.get("name") or "").strip()
             ok = companions.delete_custom_skill(sname)
             return {"ok": ok, "studio": companions.get_studio_snapshot(list(TOOL_NODE_MAP.keys()))}
 
+    def _act_studio_save_theme(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "studio_save_theme":
             th = companions.save_theme_customization(
                 preset=str(data.get("preset") or "default"),
@@ -2088,37 +2351,32 @@ class ApexHudBridge:
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "theme": th}
 
-        # ── Automations Center, Custom REST/Webhooks & MCP Builder ────────────
-
-        def _auto_state() -> dict[str, Any]:
-            return {
-                "automations": automations.list_automations(),
-                "rest_connectors": mcp_adapter.list_rest_connectors(),
-                "mcp_servers": mcp_adapter.list_mcp_servers(),
-                "available_tools": sorted(set(TOOL_NODE_MAP.keys())),
-            }
-
+    def _act_auto_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "auto_get":
-            return {"ok": True, **_auto_state()}
+            return {"ok": True, **self._auto_state()}
 
+    def _act_auto_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "auto_save":
             try:
                 rec = automations.save_automation(data.get("automation") if isinstance(data.get("automation"), dict) else data)
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "automation": rec, **_auto_state()}
+            return {"ok": True, "automation": rec, **self._auto_state()}
 
+    def _act_auto_toggle(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "auto_toggle":
             aid = str(data.get("id") or "").strip()
             enabled = data.get("enabled") if isinstance(data.get("enabled"), bool) else None
             automations.toggle_automation(aid, enabled=enabled)
-            return {"ok": True, **_auto_state()}
+            return {"ok": True, **self._auto_state()}
 
+    def _act_auto_delete(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "auto_delete":
             aid = str(data.get("id") or "").strip()
             automations.delete_automation(aid)
-            return {"ok": True, **_auto_state()}
+            return {"ok": True, **self._auto_state()}
 
+    def _act_auto_run_now(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "auto_run_now":
             aid = str(data.get("id") or "").strip()
             try:
@@ -2126,20 +2384,23 @@ class ApexHudBridge:
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
             self._broadcast_threadsafe(self.snapshot())
-            return {"ok": True, "run": run_rec, **_auto_state()}
+            return {"ok": True, "run": run_rec, **self._auto_state()}
 
+    def _act_rest_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "rest_save":
             try:
                 rec = mcp_adapter.save_rest_connector(data.get("connector") if isinstance(data.get("connector"), dict) else data)
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "connector": rec, **_auto_state()}
+            return {"ok": True, "connector": rec, **self._auto_state()}
 
+    def _act_rest_delete(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "rest_delete":
             cid = str(data.get("id") or data.get("name") or "").strip()
             mcp_adapter.delete_rest_connector(cid)
-            return {"ok": True, **_auto_state()}
+            return {"ok": True, **self._auto_state()}
 
+    def _act_rest_test(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "rest_test":
             cid = str(data.get("id") or data.get("name") or "").strip()
             params = data.get("params") if isinstance(data.get("params"), dict) else {}
@@ -2147,28 +2408,32 @@ class ApexHudBridge:
                 out = mcp_adapter.invoke_rest_connector(cid, params)
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "output": out, **_auto_state()}
+            return {"ok": True, "output": out, **self._auto_state()}
 
+    def _act_mcp_save(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "mcp_save":
             try:
                 srv = mcp_adapter.save_mcp_server(data.get("server") if isinstance(data.get("server"), dict) else data)
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "server": srv, **_auto_state()}
+            return {"ok": True, "server": srv, **self._auto_state()}
 
+    def _act_mcp_delete(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "mcp_delete":
             sid = str(data.get("id") or data.get("name") or "").strip()
             mcp_adapter.delete_mcp_server(sid)
-            return {"ok": True, **_auto_state()}
+            return {"ok": True, **self._auto_state()}
 
+    def _act_mcp_discover(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "mcp_discover":
             sid = str(data.get("id") or data.get("name") or "").strip()
             try:
                 tools = mcp_adapter.discover_mcp_tools(sid)
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "tools": tools, **_auto_state()}
+            return {"ok": True, "tools": tools, **self._auto_state()}
 
+    def _act_mcp_call(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "mcp_call":
             sid = str(data.get("server") or "").strip()
             tname = str(data.get("tool_name") or "").strip()
@@ -2179,8 +2444,7 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "output": out}
 
-        # ── Live Streaming Dev Terminal, Codebase Map & Diffs ─────────────────
-
+    def _act_dev_run(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_run":
             cmd = str(data.get("command") or "").strip()
             cwd = str(data.get("cwd") or "").strip()
@@ -2191,21 +2455,25 @@ class ApexHudBridge:
             self.push_tool_trace(["shell_agent", "dev_agent"])
             return {"ok": True, "session": sess, "sessions": dev_workspace.get_terminal_manager().list_sessions()}
 
+    def _act_dev_stdin(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_stdin":
             sid = str(data.get("session_id") or "").strip()
             txt = str(data.get("text") or "")
             ok = dev_workspace.get_terminal_manager().send_stdin(sid, txt)
             return {"ok": ok}
 
+    def _act_dev_stop(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_stop":
             sid = str(data.get("session_id") or "").strip()
             ok = dev_workspace.get_terminal_manager().stop_command(sid)
             return {"ok": ok, "sessions": dev_workspace.get_terminal_manager().list_sessions()}
 
+    def _act_dev_tree(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_tree":
             rdir = str(data.get("root_dir") or "").strip()
             return {"ok": True, "tree": dev_workspace.build_codebase_tree(rdir)}
 
+    def _act_dev_read_file(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_read_file":
             rdir = str(data.get("root_dir") or "").strip()
             fpath = str(data.get("path") or "").strip()
@@ -2215,26 +2483,23 @@ class ApexHudBridge:
                 return {"ok": False, "error": str(exc)}
             return {"ok": True, "file": fobj}
 
+    def _act_dev_diffs(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "dev_diffs":
             rdir = str(data.get("root_dir") or "").strip()
             return {"ok": True, "diffs": dev_workspace.get_workspace_diffs(rdir)}
 
-        # ── Encrypted Vault, Hash-Chained Audit Log & Guest Portals ───────────
-
-        def _sec_snap() -> dict[str, Any]:
-            return security_vault.get_security_snapshot(
-                accounts.ACCOUNTS_FILE, cfg.CONFIG_FILE
-            )
-
+    def _act_security_get(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "security_get":
-            return {"ok": True, "security": _sec_snap()}
+            return {"ok": True, "security": self._sec_snap()}
 
+    def _act_vault_rotate_key(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "vault_rotate_key":
             res = security_vault.rotate_vault_master_key(
                 accounts.ACCOUNTS_FILE, cfg.CONFIG_FILE
             )
-            return {**res, "security": _sec_snap()}
+            return {**res, "security": self._sec_snap()}
 
+    def _act_vault_encrypt_config(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "vault_encrypt_config":
             enabled = bool(data.get("enabled", True))
             ok = cfg.set_strict_config_encryption(enabled)
@@ -2244,15 +2509,18 @@ class ApexHudBridge:
                 {"enabled": enabled},
                 f"Strict api_keys.json encryption={'ON' if enabled else 'OFF'}",
             )
-            return {"ok": ok, "security": _sec_snap()}
+            return {"ok": ok, "security": self._sec_snap()}
 
+    def _act_audit_verify(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "audit_verify":
-            return {"ok": True, "chain": security_vault.verify_audit_chain(), "security": _sec_snap()}
+            return {"ok": True, "chain": security_vault.verify_audit_chain(), "security": self._sec_snap()}
 
+    def _act_audit_search(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "audit_search":
             q = str(data.get("query") or "")
             return {"ok": True, "audit_logs": security_vault.list_audit_events(q, limit=80)}
 
+    def _act_portal_create(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "portal_create":
             title = str(data.get("title") or "").strip()
             body = str(data.get("content_body") or "").strip()
@@ -2273,18 +2541,19 @@ class ApexHudBridge:
                 )
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-            return {"ok": True, "portal": created, "security": _sec_snap()}
+            return {"ok": True, "portal": created, "security": self._sec_snap()}
 
+    def _act_portal_revoke(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "portal_revoke":
             pid = str(data.get("portal_id") or "").strip()
             ok = security_vault.revoke_portal(pid)
-            return {"ok": ok, "security": _sec_snap()}
+            return {"ok": ok, "security": self._sec_snap()}
 
+    def _act_portal_revoke_all(self, data: dict[str, Any], action: str, ui: Any, win: Any) -> dict[str, Any] | None:
         if action == "portal_revoke_all":
             cnt = security_vault.revoke_all_portals()
-            return {"ok": True, "revoked_count": cnt, "security": _sec_snap()}
+            return {"ok": True, "revoked_count": cnt, "security": self._sec_snap()}
 
-        return {"ok": False, "error": f"Unknown action: {action}"}
 
     def _invoke_qt(self, fn: Callable[[], Any]) -> None:
         win = getattr(self._ui, "_win", None) if self._ui is not None else None
