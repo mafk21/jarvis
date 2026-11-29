@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-1-Click Cross-Platform Installer & Native Launcher for JARVIS OS — Phase 6.
+1-Click Cross-Platform Installer & Native Launcher for JARVIS — Phase 6.
 
 Zero external dependencies (stdlib only). Handles:
   • Python >= 3.11 environment & prebuilt `apex_ui/static_hud` verification

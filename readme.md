@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/jarvis-wordmark.png" alt="JARVIS OS — Operating Companion" width="900">
+  <img src="docs/assets/jarvis-wordmark.png" alt="JARVIS — Operating Companion" width="900">
 </p>
 
 <p align="center">
@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://jarvis-khaki-eight.vercel.app/docs/">Documentation</a> ·
+  <a href="docs/">Documentation</a> ·
   <a href="docs/PRIVACY.md">Privacy</a> ·
   <a href="https://github.com/mafk21/jarvis/issues">Issues</a>
 </p>
@@ -30,7 +30,7 @@ It is source-available for personal, non-commercial use and runs on **Windows, m
 - **Owner control** — confirmation gates, encrypted credentials, scoped tools, audit history, and explicit privacy controls.
 - **Two equal editions** — Guardian and Confidante offer different presentation styles with the same capabilities, safeguards, and reliability.
 
-For the complete feature guide and architecture, visit the **[documentation website](https://jarvis-khaki-eight.vercel.app/docs/)**.
+For architecture and feature notes, see the **[docs folder](docs/)** and the [capabilities audit](docs/CAPABILITIES_AUDIT.md).
 
 ## Requirements
 
@@ -76,7 +76,7 @@ python3.12 setup.py
 python3.12 main.py
 ```
 
-The setup command installs the required Python packages and Playwright browsers. Configure Gemini, OpenAI, or supported local AI components during onboarding. Credentials and model files are not included in the repository.
+The setup command installs the required Python packages and Playwright browsers. Configure Gemini, OpenAI, or supported local AI components during onboarding. Credentials and model files are not included in the repository. Optional voice, document, and wake-word packages are listed in `requirements-optional.txt` (`pip install -r requirements-optional.txt`); JARVIS runs without them.
 
 After setup, you can also use the native launcher included for your system:
 
@@ -99,11 +99,13 @@ python -m pytest -q
 python install_jarvis.py --check
 ```
 
-HUD development and build instructions are available in the **[documentation](https://jarvis-khaki-eight.vercel.app/docs/)**.
+Install the test tools first: `python -m pip install pytest pytest-asyncio`. Real-browser tests need Playwright browsers and a display.
+
+HUD development and build instructions are in **[apex_ui/README.md](apex_ui/README.md)**.
 
 ## Contributing and support
 
-Issues and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and use [SUPPORT.md](SUPPORT.md) for help and bug-report guidance.
+Issues and focused pull requests are welcome. Changes to `main` go through a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and use [SUPPORT.md](SUPPORT.md) for help and bug-report guidance.
 
 1. Keep Windows, macOS, and Linux behavior aligned.
 2. Do not commit credentials, runtime databases, memories, recordings, or generated user data.

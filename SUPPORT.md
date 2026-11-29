@@ -2,7 +2,7 @@
 
 ## Help and questions
 
-Use [GitHub Discussions](https://github.com/mafk21/OS/discussions) for setup questions, usage help, ideas, and community conversation. Search existing discussions and documentation first.
+Open a [GitHub issue](https://github.com/mafk21/jarvis/issues) for setup questions, usage help, and ideas. Search existing issues and the [docs](docs/) first.
 
 ## Bug reports
 

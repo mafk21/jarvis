@@ -14,7 +14,7 @@ JARVIS is currently distributed as a fast-moving public beta. Security fixes are
 
 **Do not open a public issue for a vulnerability, leaked credential, private user data, or an unpatched exploit.**
 
-Use [GitHub Private Vulnerability Reporting](https://github.com/mafk21/OS/security/advisories/new). Include:
+Use [GitHub Private Vulnerability Reporting](https://github.com/mafk21/jarvis/security/advisories/new). Include:
 
 - the affected version or commit;
 - affected operating systems;

@@ -1,7 +1,7 @@
 # JARVIS Persistent Soul — Complete Implementation Plan
 
 Status: Phases 0–14 complete; implementation and release hardening gates passed
-Target branch: `arena/cdb91afe-os`
+Target branch: `main`
 Personality targets: **Brother-Guardian (Male)** and **Guardian-Confidante (Female)**
 
 ## 1. Product contract
