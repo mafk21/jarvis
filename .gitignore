@@ -140,3 +140,6 @@ memory/generated_videos/
 
 # Locally generated release archives and checksums.
 /release/
+
+# runtime audit log (written by the app, never committed)
+config/action_audit.jsonl
