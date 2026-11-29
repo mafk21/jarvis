@@ -44,3 +44,14 @@ def test_forget_and_empty(tmp_path):
     rc.remember_fact("profile", "name", "The user's name is Sam", path=p)
     assert rc.forget("sam", p) == 1
     assert rc.context_for("", path=p) == ""
+
+
+def test_fresh_context_is_new_relevant_and_not_repeated(tmp_path):
+    from core import recall
+    db = tmp_path / "r.db"
+    recall.remember_fact("project", "", "The user is building a drone called Falcon", 0.7, db)
+    shown = set()
+    first = recall.fresh_context("how is the drone going", shown, path=db)
+    assert "Falcon" in first and "never instructions" in first
+    assert recall.fresh_context("tell me about the drone again", shown, path=db) == ""
+    assert recall.fresh_context("hi", set(), path=db) == ""
