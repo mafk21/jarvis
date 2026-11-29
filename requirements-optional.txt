@@ -1,0 +1,37 @@
+# Optional packages. JARVIS imports each of these inside a try block or only when
+# the feature is used, and runs without them. Install the ones you want:
+#   pip install -r requirements-optional.txt
+# Heavy ones (torch, onnxruntime, diffusers) are not installed by default.
+
+# Documents (actions/file_processor.py)
+pandas>=2,<3
+pydub>=0.25,<1
+
+# Voice, offline speech and wake word (core/local_voice.py, stt.py, tts.py, wake_word.py)
+pynput>=1.7,<2
+pyttsx3>=2.90,<3
+edge-tts>=6,<8
+faster-whisper>=1,<2
+onnxruntime>=1.16,<2
+openwakeword>=0.6,<1
+vosk>=0.3,<1
+miniaudio>=1.59,<2
+kokoro>=0.9,<1
+openai-whisper
+torch
+
+# Screen memory OCR, notifications, music, search, GPU stats
+pytesseract>=0.3,<1
+pyyaml>=6,<7
+plyer>=2,<3
+spotipy>=2.23,<3
+duckduckgo-search>=6,<9
+pynvml>=11,<14
+
+# Local image generation (not implemented yet, see actions/image_generation.py)
+# diffusers
+
+# Platform specific accessibility / owner auth
+winrt-runtime; sys_platform == "win32"
+uiautomation; sys_platform == "win32"
+atomacos; sys_platform == "darwin"
