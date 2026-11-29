@@ -68,7 +68,7 @@ qrcode[pil]>=7,<9
 google-api-python-client>=2.100,<3     # gmail_control, calendar_control — OAuth
 google-auth-oauthlib>=1.0,<2         # gmail_control, calendar_control — OAuth
 tinytuya>=1.12,<2                     # home_assistant — Tuya / Smart Life bulbs
-paho-mqtt>=1.6,<3                    # printer_control — MQTT printers
+paho-mqtt>=1.6,<2                    # printer_control — MQTT printers
 openpyxl>=3.1,<4                     # excel_writer — spreadsheet output
 youtube-transcript-api>=0.6,<2       # youtube_video — transcript fetch for summaries
 pygetwindow; sys_platform == "win32"  # Windows-only window geometry backend
