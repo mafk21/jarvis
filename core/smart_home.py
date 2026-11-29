@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from pathlib import Path
 import json, os, time, urllib.request
 from core.security_vault import encrypt_secret, decrypt_secret
+from core.safe_url import safe_urlopen
 
 ALLOWED_SERVICES={'light.turn_on','light.turn_off','light.toggle','scene.turn_on','climate.set_temperature','lock.lock','lock.unlock','cover.open_cover','cover.close_cover'}
 PATH=Path(__file__).resolve().parent.parent/'config'/'smart_home.json'
@@ -34,7 +35,7 @@ def _request(path:str, method='GET', payload=None):
     data=_load()
     if not data.get('url') or not data.get('token'): raise ValueError('Home Assistant is not configured')
     req=urllib.request.Request(data['url']+path,data=json.dumps(payload).encode() if payload is not None else None,headers={'Authorization':f"Bearer {data['token']}",'Content-Type':'application/json'},method=method)
-    with urllib.request.urlopen(req,timeout=10) as response: return response.status,json.loads(response.read().decode() or 'null')
+    with safe_urlopen(req,timeout=10) as response: return response.status,json.loads(response.read().decode() or 'null')
 def discover()->list[dict]:
     _, rows=_request('/api/states'); allowed=set(_load().get('entities',[])); result=[]
     for row in rows if isinstance(rows,list) else []:
@@ -54,7 +55,7 @@ def call(base_url:str, token:str, service:str, entity_id:str, data:dict|None=Non
     before=state(entity_id) if config.get('url')==base_url.rstrip('/') and config.get('token')==token else {}
     domain,action=service.split('.',1); payload={'entity_id':entity_id,**(data or {})}
     req=urllib.request.Request(f"{base_url.rstrip('/')}/api/services/{domain}/{action}",data=json.dumps(payload).encode(),headers={'Authorization':f'Bearer {token}','Content-Type':'application/json'},method='POST')
-    with urllib.request.urlopen(req,timeout=10) as response:
+    with safe_urlopen(req,timeout=10) as response:
         body=json.loads(response.read().decode() or '[]'); acknowledged=200<=response.status<300 and isinstance(body,list)
     after=state(entity_id) if before else {}
     expected={'turn_on':'on','turn_off':'off','lock':'locked','unlock':'unlocked','open_cover':'open','close_cover':'closed'}.get(action)

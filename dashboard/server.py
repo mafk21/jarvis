@@ -798,7 +798,7 @@ fetch('/api/pairing-handoff', {method:'POST'}).then(r => {
                                     {"error": f"File too large (max {MAX_UPLOAD_MB} MB)"},
                                     status_code=413,
                                 )
-                            fout.write(chunk)
+                            await asyncio.to_thread(fout.write, chunk)
                 except Exception as exc:
                     _note_swallowed(__name__, exc)
                     try:

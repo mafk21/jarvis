@@ -9,6 +9,7 @@ import tempfile
 import platform
 from pathlib import Path
 from datetime import datetime
+from core.safe_url import check_url
 
 try:
     import pyautogui
@@ -294,7 +295,7 @@ def set_wallpaper_from_url(url: str) -> str:
         fd, tmp_name = tempfile.mkstemp(suffix=suffix)
         os.close(fd)
         tmp = Path(tmp_name)
-        urllib.request.urlretrieve(url, str(tmp))
+        urllib.request.urlretrieve(check_url(url), str(tmp))
         result = set_wallpaper(str(tmp))
         try:
             tmp.unlink()

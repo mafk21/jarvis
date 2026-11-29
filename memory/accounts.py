@@ -30,6 +30,7 @@ import urllib.request
 import uuid
 from typing import Any
 from core.swallow import note as _note_swallowed
+from core.safe_url import safe_urlopen
 
 
 def _base() -> pathlib.Path:
@@ -676,7 +677,7 @@ def exchange_google_oauth_code(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with safe_urlopen(req, timeout=15) as resp:
         tok_data = json.loads(resp.read().decode("utf-8"))
 
     access_token = str(tok_data.get("access_token") or "")
@@ -740,7 +741,7 @@ def get_google_access_token(service: str = "google_drive") -> str | None:
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with safe_urlopen(req, timeout=12) as resp:
                 td = json.loads(resp.read().decode("utf-8"))
             new_tok = str(td.get("access_token") or "").strip()
             if new_tok:
@@ -799,7 +800,7 @@ def _http_json(
         hdrs.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with safe_urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             return json.loads(raw) if raw.strip() else {}
     except urllib.error.HTTPError as e:
@@ -1058,7 +1059,7 @@ def drive_download_file(file_id: str, destination: str = "downloads") -> pathlib
     dest_dir.mkdir(parents=True, exist_ok=True)
     out_path = dest_dir / name
     req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {gtok}"})
-    with urllib.request.urlopen(req, timeout=45.0) as resp:
+    with safe_urlopen(req, timeout=45.0) as resp:
         out_path.write_bytes(resp.read())
     return out_path
 

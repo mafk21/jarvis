@@ -58,6 +58,7 @@ from memory import memory_manager as mm
 from memory import timeline
 from memory import taste_manager
 from core.tasks import keep as _keep_task
+from core.safe_url import safe_urlopen
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_HUD_DIR = BASE_DIR / "apex_ui" / "static_hud"
@@ -140,6 +141,13 @@ _ACTIVE_BRIDGE: "ApexHudBridge | None" = None
 
 def get_active_bridge() -> "ApexHudBridge | None":
     return _ACTIVE_BRIDGE
+
+
+def _read_file_range(path: Path, start: int, length: int) -> bytes:
+    """Read `length` bytes at `start` (run in a worker thread from async code)."""
+    with path.open("rb") as fh:
+        fh.seek(start)
+        return fh.read(length)
 
 
 class ApexHudBridge:
@@ -2579,7 +2587,7 @@ class ApexHudBridge:
         city = cfg.get_assistant_name()
         result: dict[str, Any] = {"current": None, "city": city}
         try:
-            with urllib.request.urlopen("https://ipapi.co/json/", timeout=2.0) as r:
+            with safe_urlopen("https://ipapi.co/json/", timeout=2.0) as r:
                 geo = json.loads(r.read().decode("utf-8", errors="ignore"))
             lat = geo.get("latitude")
             lon = geo.get("longitude")
@@ -2589,7 +2597,7 @@ class ApexHudBridge:
                     f"https://api.open-meteo.com/v1/forecast"
                     f"?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code"
                 )
-                with urllib.request.urlopen(url, timeout=2.5) as wr:
+                with safe_urlopen(url, timeout=2.5) as wr:
                     wd = json.loads(wr.read().decode("utf-8", errors="ignore"))
                 result = {"current": wd.get("current"), "city": city}
         except Exception as _swallowed:
@@ -2778,9 +2786,7 @@ class ApexHudBridge:
                         start = max(0, min(start, total - 1))
                         end = max(start, min(end, total - 1))
                         length = end - start + 1
-                        with local_p.open("rb") as fh:
-                            fh.seek(start)
-                            chunk = fh.read(length)
+                        chunk = await asyncio.to_thread(_read_file_range, local_p, start, length)
                         return Response(
                             content=chunk,
                             status_code=206,

@@ -20,6 +20,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Iterable
+from core.safe_url import safe_urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 SUPPORTED_PYTHON = {(3, 11), (3, 12)}
@@ -417,7 +418,7 @@ def _provider_check() -> DoctorResult:
             url = str(openai.get("base_url") or "https://api.openai.com/v1").rstrip("/") + "/models"
             request = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
             selected = str(openai.get("model") or "")
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with safe_urlopen(request, timeout=5) as response:
             payload = json.loads(response.read(2_000_000).decode("utf-8"))
         rows = payload.get("models") if provider in {"gemini", "ollama"} else payload.get("data")
         if not isinstance(rows, list):

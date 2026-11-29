@@ -6,6 +6,7 @@ import json
 import urllib.parse
 import urllib.request
 import webbrowser
+from core.safe_url import safe_urlopen
 
 _WMO_CODES = {
     0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
@@ -20,7 +21,7 @@ _WMO_CODES = {
 
 def _http_json(url: str, timeout: float = 6.0) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "MarkLV-OS/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with safe_urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
