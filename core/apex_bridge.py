@@ -27,6 +27,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 from typing import Any, Callable
+from core.swallow import note as _note_swallowed
 
 try:
     from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -171,8 +172,8 @@ class ApexHudBridge:
         try:
             for seed_ln in timeline.get_console_seed_lines(limit=80):
                 self._logs.append(seed_ln)
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         self._confirm: dict[str, str] | None = None
         self._content: dict[str, str] | None = None
         self._video: dict[str, Any] | None = None
@@ -185,12 +186,12 @@ class ApexHudBridge:
         try:
             from core.subagents import get_subagent_manager
             get_subagent_manager().add_listener(self.push_activity)
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         try:
             dev_workspace.get_terminal_manager().add_listener(self.push_terminal_session)
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._clients: set[Any] = set()
@@ -198,7 +199,8 @@ class ApexHudBridge:
         try:
             from core.provider import add_route_listener
             add_route_listener(lambda route: self._broadcast_threadsafe({'type':'route_attribution','last_route':route}))
-        except Exception: pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         self._background_mode = False
         self._close_timer: threading.Timer | None = None
         self._started = threading.Event()
@@ -254,8 +256,8 @@ class ApexHudBridge:
         if self._ui is not None and hasattr(self._ui, "muted"):
             try:
                 return bool(self._ui.muted)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return False
 
     def _is_paused(self) -> bool:
@@ -264,16 +266,16 @@ class ApexHudBridge:
             if callable(gp_ui):
                 try:
                     return bool(gp_ui())
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
         win = getattr(self._ui, "_win", None)
         if win is not None:
             gp = getattr(win, "get_pause_state", None)
             if callable(gp):
                 try:
                     return bool(gp())
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             return bool(getattr(win, "_paused_ui", False))
         return False
 
@@ -598,8 +600,8 @@ class ApexHudBridge:
                 asyncio.create_task(self._async_broadcast(payload))
         try:
             loop.call_soon_threadsafe(dispatch)
-        except RuntimeError:
-            pass
+        except RuntimeError as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     async def _async_broadcast(self, payload: dict[str, Any]) -> None:
         if not self._clients:
@@ -629,8 +631,8 @@ class ApexHudBridge:
                 if was_active and callable(getattr(ws, "close", None)):
                     try:
                         await asyncio.wait_for(ws.close(code=1013), timeout=.2)
-                    except Exception:
-                        pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
         await asyncio.gather(*(send(ws) for ws in tuple(self._clients)))
 
     def push_state(self, state: str) -> None:
@@ -694,12 +696,12 @@ class ApexHudBridge:
         try:
             from core.subagents import get_subagent_manager
             items.extend(get_subagent_manager().list_detailed())
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         try:
             items.extend(self._long_tasks.list_detailed())
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
         now = time.time()
         with self._lock:
@@ -806,8 +808,8 @@ class ApexHudBridge:
             self._content = obj
         try:
             timeline.record_output(str(title)[:120], str(text)[:12000])
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         self._broadcast_threadsafe({"type": "content", "content": obj})
 
     def push_offline(self, offline: bool, reason: str = "") -> None:
@@ -957,8 +959,8 @@ class ApexHudBridge:
             try:
                 from core import gemini as _gem_mod
                 _gem_mod.api_key(refresh=True)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
             if win is not None:
                 win._ready = True
                 if not was_live:
@@ -1268,8 +1270,8 @@ class ApexHudBridge:
                     try:
                         timeline.append_turn("user", txt, speaker="You", channel="text")
                         companions.detect_and_record_correction(txt)
-                    except Exception:
-                        pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
             return {"ok": True}
 
         if action == "orb_tap":
@@ -1970,13 +1972,13 @@ class ApexHudBridge:
             try:
                 from core.subagents import get_subagent_manager
                 cancelled = get_subagent_manager().cancel(wid)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
             if not cancelled:
                 try:
                     cancelled = self._long_tasks.cancel(wid)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             if not cancelled:
                 with self._lock:
                     self._cancelled_task_ids.add(wid)
@@ -1996,12 +1998,12 @@ class ApexHudBridge:
             try:
                 from core.subagents import get_subagent_manager
                 removed += get_subagent_manager().clear_finished()
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
             try:
                 removed += self._long_tasks.clear_finished()
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
             with self._lock:
                 done_keys = [
                     k for k, v in self._tool_tasks.items()
@@ -2290,12 +2292,12 @@ class ApexHudBridge:
             try:
                 win._bridge_call_sig.emit(fn)
                 return
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         try:
             fn()
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     # ── Weather helper ────────────────────────────────────────────────────────
 
@@ -2320,8 +2322,8 @@ class ApexHudBridge:
                 with urllib.request.urlopen(url, timeout=2.5) as wr:
                     wd = json.loads(wr.read().decode("utf-8", errors="ignore"))
                 result = {"current": wd.get("current"), "city": city}
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
         self._wx_cache = result
         self._wx_cached_at = now
@@ -2517,8 +2519,8 @@ class ApexHudBridge:
                                 "Content-Length": str(length),
                             },
                         )
-                    except Exception:
-                        pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
                 return FileResponse(local_p, media_type=mime, headers={"Accept-Ranges": "bytes"})
 
             # 2. Remote social/video CDN proxy (Instagram, Snapchat, TikTok, YouTube, X, Reddit, etc.)
@@ -2616,12 +2618,12 @@ class ApexHudBridge:
                         msg = json.loads(raw)
                         if isinstance(msg, dict) and msg.get("action"):
                             await asyncio.to_thread(self.handle_action, msg)
-                    except Exception:
-                        pass
-            except WebSocketDisconnect:
-                pass
-            except Exception:
-                pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
+            except WebSocketDisconnect as _swallowed:
+                _note_swallowed(__name__, _swallowed)
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
             finally:
                 self._clients.discard(ws)
                 getattr(self, "_client_send_locks", {}).pop(ws, None)
@@ -2673,8 +2675,8 @@ class ApexHudBridge:
             if len(self._clients) == 0 and self._on_all_windows_closed is not None:
                 try:
                     self._on_all_windows_closed()
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
         self._close_timer = threading.Timer(3.0, _check)
         self._close_timer.daemon = True

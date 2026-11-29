@@ -41,6 +41,7 @@ from core.openai_compat import (
     openai_tts_pcm24k,
 )
 from memory import config_manager as cfg
+from core.swallow import note as _note_swallowed
 
 OPENAI_REALTIME_MODELS = (
     "gpt-4o-realtime-preview",
@@ -289,8 +290,8 @@ class OpenAIRealtimeSession:
             self._reader_task.cancel()
         try:
             await self._ws.close()
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     async def _ws_send(self, payload: dict[str, Any]) -> None:
         if self._closed:
@@ -414,8 +415,8 @@ class OpenAIRealtimeSession:
             if self._response_active:
                 await self._ws_send({"type": "response.cancel"})
                 self._response_active = False
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     async def _ws_reader_loop(self) -> None:
         try:
@@ -531,8 +532,8 @@ class OpenAIRealtimeSession:
                 await self._events.put(
                     ConnectionError("OpenAI Realtime WebSocket closed by server")
                 )
-        except asyncio.CancelledError:
-            pass
+        except asyncio.CancelledError as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         except Exception as exc:
             if not self._closed:
                 await self._events.put(exc)
@@ -800,8 +801,8 @@ class OpenAIRestLiveSession:
                 )
                 return
 
-        except asyncio.CancelledError:
-            pass
+        except asyncio.CancelledError as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         except Exception as exc:
             print(f"[OpenAI REST Live] Turn error: {exc}")
             await self._events.put(

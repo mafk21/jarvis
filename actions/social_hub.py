@@ -32,6 +32,7 @@ from core.social_hub import (
     start_social_login,
 )
 from memory import accounts
+from core.swallow import note as _note_swallowed
 
 
 def social_hub(
@@ -62,8 +63,8 @@ def social_hub(
         if player is not None and hasattr(player, "show_content"):
             try:
                 player.show_content("Socials Hub Status", out)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return out
 
     # ── 2. CONNECT (PERSISTENT WEB SIGN-IN OR BROWSER COOKIE IMPORT) ──────────
@@ -93,8 +94,8 @@ def social_hub(
                 if player is not None and hasattr(player, "show_content"):
                     try:
                         player.show_content(f"{res['label']} Connected", msg)
-                    except Exception:
-                        pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
                 return msg
             # Fall through to interactive login if cookie import found nothing
         in_hud_login = bool(params.get("in_hud", True))
@@ -132,8 +133,8 @@ def social_hub(
         if player is not None and hasattr(player, "show_content"):
             try:
                 player.show_content("Socials Inbox Digest", body)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return body
 
     # ── 5. READ CONVERSATION / THREAD ─────────────────────────────────────────
@@ -151,8 +152,8 @@ def social_hub(
         if player is not None and hasattr(player, "show_content"):
             try:
                 player.show_content(title, body)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return f"{title}:\n{body}"
 
     # ── 6. SEND DM / SNAP CHAT REPLY (HUD CONFIRMATION GATED!) ────────────────
@@ -167,32 +168,32 @@ def social_hub(
             if player is not None and callable(getattr(player, "write_log", None)):
                 try:
                     player.write_log("SYS: " + result)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             # Never let one broken display channel swallow the execution result.
             displayed = False
             if player is not None and hasattr(player, "show_content"):
                 try:
                     player.show_content("Social message result", result)
                     displayed = True
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             if not displayed:
                 try:
                     from core.apex_bridge import get_active_bridge
                     bridge = get_active_bridge()
                     if bridge is not None:
                         bridge.push_content("Social message result", result)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             if callable(speak):
                 try:
                     speak("Report the following social-message execution result accurately in the user's language, "
                           "including its exact IG step code and specific reason. Do not invent a login/security explanation "
                           "unless the result explicitly observed a login/security screen. Do not invent an honorific. "
                           "Do not claim delivery without an Instagram acknowledgment. Result: " + result)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
         try:
             return stage_or_send_social_message(raw_platform, recipient, message, on_result=report_result)
@@ -244,8 +245,8 @@ def social_hub(
         if cmd in ("look", "describe", "see") and player is not None and hasattr(player, "show_content"):
             try:
                 player.show_content(f"{plat.capitalize()} Screen View", msg)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return msg
 
     return (
