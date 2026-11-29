@@ -25,9 +25,7 @@ All stdlib — no new dependencies.
 
 from __future__ import annotations
 
-import json
 import os
-import urllib.parse
 from typing import Optional
 
 # ── GWS app URLs ──────────────────────────────────────────────────────────

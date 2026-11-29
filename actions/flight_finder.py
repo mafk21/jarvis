@@ -1,12 +1,11 @@
 #flight_finder.py
 import json
 import re
-import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from core.platform_info import is_windows, is_mac, is_linux
+from core.platform_info import is_windows, is_mac
 
 def _get_base_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -148,7 +147,6 @@ def _parse_flights_with_gemini(
     destination: str,
     date:        str,
 ) -> list[dict]:
-    from google import genai as _genai
     from google.genai import types
 
     prompt  = (

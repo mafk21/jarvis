@@ -6,7 +6,7 @@ No hard dependency — if telegram_bot_token is empty, module is inert.
 """
 
 from __future__ import annotations
-import threading, time, json, sys, pathlib
+import threading, time, json, pathlib
 
 _running = False
 _thread: threading.Thread | None = None
@@ -75,7 +75,7 @@ def handle_inbound(text: str, user_id: int = 0, player=None, loop=None) -> str:
     if low in ("/stop","stop","cancel"):
         # Mirror dashboard /stop — clear tasks
         try:
-            import memory.productivity as prod
+            import memory.productivity as prod  # noqa: F401
             # Not destructive—just acknowledge
             return "🛑 Stopped. Awaiting next command."
         except: return "Stopped."

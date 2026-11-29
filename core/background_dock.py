@@ -340,7 +340,7 @@ class BackgroundDockWidget(QWidget):
             }}
             """
         )
-        self._title_lbl.setStyleSheet(f"color: #f0ede8; background: transparent;")
+        self._title_lbl.setStyleSheet("color: #f0ede8; background: transparent;")
         st = (self._raw_state or "LISTENING").upper()
         if self._muted or st == "MUTED":
             st_col = "#ff5b79"

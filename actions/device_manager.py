@@ -12,7 +12,6 @@ import ctypes
 import getpass
 import os
 import platform
-import re
 import signal
 import subprocess
 from pathlib import Path

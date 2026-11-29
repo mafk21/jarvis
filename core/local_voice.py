@@ -108,7 +108,7 @@ def transcribe_file(wav_path: str | Path, language: str = "auto") -> str:
 
 def transcribe_pcm(pcm_bytes: bytes, sample_rate: int = 16000) -> str:
     """Transcribe raw 16-bit PCM (from sounddevice). Writes temp wav then calls transcribe_file."""
-    import tempfile, wave, struct
+    import tempfile, wave
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
         with wave.open(tf.name, "wb") as wf:
             wf.setnchannels(1)

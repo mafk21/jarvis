@@ -18,8 +18,6 @@ Permissions: memory/screen_permissions.yaml — allow/deny list of app names.
 from __future__ import annotations
 
 import json
-import os
-import re
 import sqlite3
 import threading
 import time
@@ -48,7 +46,7 @@ except ImportError:  # pragma: no cover — pytesseract not installed
     _OCR = False
 
 try:
-    import pyautogui  # type: ignore
+    import pyautogui  # type: ignore  # noqa: F401
     _A11Y = True
 except Exception:  # pragma: no cover — pyautogui not installed
     _A11Y = False

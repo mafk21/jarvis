@@ -54,7 +54,7 @@ def install_plugin(name: str, version: str = "latest"):
         url = str(plugin.get("zip_url", "") or plugin.get("url", "")).strip()
         parts = urlparse(url)
         if parts.scheme != "https" or not parts.hostname:
-            return f"Install failed: plugin URL must use HTTPS"
+            return "Install failed: plugin URL must use HTTPS"
         try:
             target = _plugin_dir(name)
             with requests.get(url, timeout=30, stream=True) as response:
