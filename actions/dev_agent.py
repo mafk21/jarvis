@@ -150,10 +150,10 @@ JSON:"""
         raw = _strip_fences(response.text)
         return json.loads(raw)
     except json.JSONDecodeError as e:
-        raise ValueError(f"Planner returned invalid JSON: {e}\nRaw: {response.text[:300]}")
+        raise ValueError(f"Planner returned invalid JSON: {e}\nRaw: {response.text[:300]}") from e
     except Exception as e:
         if _is_rate_limit(e):
-            raise RateLimitError(str(e))
+            raise RateLimitError(str(e)) from e
         raise
 
 def _write_file(
@@ -237,7 +237,7 @@ Code for {file_path}:"""
 
     except Exception as e:
         if _is_rate_limit(e):
-            raise RateLimitError(str(e))
+            raise RateLimitError(str(e)) from e
         raise
 
 def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
@@ -438,7 +438,7 @@ Fixed code for {fix_path}:"""
 
         except Exception as e:
             if _is_rate_limit(e):
-                raise RateLimitError(str(e))
+                raise RateLimitError(str(e)) from e
             print(f"[DevAgent] ⚠️ Could not fix {fix_path}: {e}")
 
     return updated_codes

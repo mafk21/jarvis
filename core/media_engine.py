@@ -937,7 +937,7 @@ def _fetch_subtitles_from_info(info: dict[str, Any]) -> str:
         bucket = info.get(bucket_key)
         if not isinstance(bucket, dict) or not bucket:
             continue
-        candidate_langs = [l for l in lang_order if l in bucket] + [
+        candidate_langs = [lang for lang in lang_order if lang in bucket] + [
             k for k in bucket.keys() if k not in lang_order
         ]
         for lang in candidate_langs[:4]:

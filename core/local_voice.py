@@ -92,7 +92,7 @@ def transcribe_file(wav_path: str | Path, language: str = "auto") -> str:
     except ImportError:
         pass
     except Exception as e:
-        raise RuntimeError(f"faster-whisper failed: {e}")
+        raise RuntimeError(f"faster-whisper failed: {e}") from e
 
     # Fallback: openai whisper
     try:
@@ -100,10 +100,10 @@ def transcribe_file(wav_path: str | Path, language: str = "auto") -> str:
         model = whisper.load_model("base")
         result = model.transcribe(str(wav_path), language=None if language == "auto" else language)
         return str(result.get("text", "")).strip()
-    except ImportError:
-        raise RuntimeError("No local STT installed. Install one:  pip install faster-whisper  OR  pip install openai-whisper")
+    except ImportError as _err:
+        raise RuntimeError("No local STT installed. Install one:  pip install faster-whisper  OR  pip install openai-whisper") from _err
     except Exception as e:
-        raise RuntimeError(f"whisper failed: {e}")
+        raise RuntimeError(f"whisper failed: {e}") from e
 
 
 def transcribe_pcm(pcm_bytes: bytes, sample_rate: int = 16000) -> str:

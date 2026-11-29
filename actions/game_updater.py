@@ -869,8 +869,8 @@ def _schedule_linux(hour: int, minute: int) -> str:
     cron_entry  = f"{minute} {hour} * * * {sys.executable} {script_path} --scheduled  {marker}"
     try:
         existing = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
-        lines    = [l for l in existing.stdout.splitlines()
-                    if marker not in l and str(script_path) not in l]
+        lines    = [ln for ln in existing.stdout.splitlines()
+                    if marker not in ln and str(script_path) not in ln]
         lines.append(cron_entry)
         proc = subprocess.run(["crontab", "-"],
                               input="\n".join(lines) + "\n",
@@ -900,8 +900,8 @@ def _cancel_scheduled_update() -> str:
 
     try:
         existing = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
-        lines    = [l for l in existing.stdout.splitlines()
-                    if "JARVIS_GameUpdater" not in l]
+        lines    = [ln for ln in existing.stdout.splitlines()
+                    if "JARVIS_GameUpdater" not in ln]
         subprocess.run(["crontab", "-"],
                        input="\n".join(lines) + "\n", text=True)
         return "Scheduled update cancelled."

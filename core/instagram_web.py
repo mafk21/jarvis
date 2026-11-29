@@ -196,7 +196,7 @@ def _open_from_compose(page, username: str, progress=lambda _: None):
         launcher = launcher.or_(icons.locator('xpath=ancestor::*[self::button or @role="button" or self::a][1]')).and_(page.locator(":visible"))
         launcher.first.wait_for(state="visible")
         if launcher.count() != 1:
-            raise RecipientError("No unique New message control in the Instagram inbox. Nothing was sent.")
+            raise RecipientError("No unique New message control in the Instagram inbox. Nothing was sent.") from exc
         launcher.click()
         progress("compose_search")
         searches.first.wait_for(state="visible")
@@ -473,7 +473,8 @@ class InstagramMessageRun:
     def prepare(self, root):
         self.progress("message_composer")
         composer = _composer(root)
-        text = lambda: composer.input_value() if composer.evaluate("el => el.tagName === 'TEXTAREA'") else composer.inner_text()
+        def text():
+            return composer.input_value() if composer.evaluate("el => el.tagName === 'TEXTAREA'") else composer.inner_text()
         if text().strip():
             raise RuntimeError("This chat already has an unsent draft. It was not changed or sent.")
         self.check_sender()
