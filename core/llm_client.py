@@ -18,7 +18,6 @@ Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
 """
 import json
 import re
-import subprocess
 import sys
 import time
 from pathlib import Path

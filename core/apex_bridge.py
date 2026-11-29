@@ -2864,7 +2864,7 @@ class ApexHudBridge:
                 )
             except Exception as exc:
                 return HTMLResponse(
-                    f"<html><body style='background:#050b14;color:#ff8090;font-family:sans-serif;padding:40px;text-align:center'>"
+                    "<html><body style='background:#050b14;color:#ff8090;font-family:sans-serif;padding:40px;text-align:center'>"
                     "<h2>Google OAuth Error</h2><p>Authorization failed. Return to JARVIS and try again.</p></body></html>",
                     status_code=500,
                 )

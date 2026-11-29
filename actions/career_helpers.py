@@ -1,5 +1,4 @@
 """Career Helpers — Phase 6.6: LinkedIn agent, sysadmin diagnostic hub, voice KB."""
-import pathlib
 
 def career_helpers(parameters: dict, player=None, **_):
     action=str(parameters.get("action","") or "").strip().lower()

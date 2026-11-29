@@ -3,8 +3,8 @@ Background Agent — Phase 5.2
 Long jobs (many-step sites/forms) run in background while chatting.
 Shell + Python execution with timeouts, streaming logs, kill support.
 """
-import threading, subprocess, time, sys, pathlib, queue, uuid, os
-from typing import Dict, Any
+import threading, subprocess, time, sys, pathlib, queue, uuid
+from typing import Dict
 
 _jobs: Dict[str, dict] = {}
 _lock = threading.Lock()

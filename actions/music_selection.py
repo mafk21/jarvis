@@ -1,5 +1,4 @@
 """Music & Selection — Phase 5.5: Spotify next/prev/what's playing, summarize selection, translate."""
-import time
 
 def _spotify_client():
     try:

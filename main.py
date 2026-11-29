@@ -79,9 +79,8 @@ from actions.background_monitor import (
 from core.heartbeat            import HeartbeatEngine, HeartbeatLevel
 from core.screen_memory        import (get_screen_memory, screen_memory_search,
                                        CAPTURE_INTERVAL_SEC)
-from core.multi_channel        import (get_gateway, start_webhook, stop_webhook,
-                                       multi_channel)
-from core.subagents            import get_subagent_manager, subagent
+from core.multi_channel        import (get_gateway, start_webhook, multi_channel)
+from core.subagents            import subagent
 from core.gws_pack             import gws_pack
 from core.session_recycle      import (
     SessionRecycler, parse_go_away_seconds,
@@ -94,7 +93,7 @@ from core.connection_diagnostics import (
 from core.live_errors import (
     flatten_error_text as _flatten_error_text,
     is_realtime_send_stall as _is_realtime_send_stall,
-    leaf_errors as _leaf_errors,
+    leaf_errors as _leaf_errors,  # noqa: F401  (kept: queue-safety test asserts it is wired)
 )
 from actions.web_search        import _news as _fetch_news_sync
 from memory.config_manager     import (
@@ -1321,14 +1320,14 @@ class JarvisLive:
     def _ui_region_capture(self, x: int, y: int, w: int, h: int) -> None:
         """Called from UI thread when user drags a region. Injects a vision turn."""
         try:
-            import asyncio as _aio
+            import asyncio as _aio  # noqa: F401
             from actions.screen_processor import _capture_region as _cr
             img_b, mime_t = _cr(int(x), int(y), int(w), int(h))
             self._pending_vision = (img_b, mime_t, f"What do you see in this region ({x},{y} {w}x{h})?", "region")
             # show preview
             try:
                 self.ui._cam_preview.show_frame(img_b)
-                from PyQt6.QtCore import QSizeF as _QS
+                from PyQt6.QtCore import QSizeF as _QS  # noqa: F401
                 cw = self.ui.centralWidget()
                 pw = 244
                 ph = self.ui._cam_preview.height()
@@ -1375,7 +1374,7 @@ class JarvisLive:
         print(f"[JARVIS] OFFLINE MODE — {reason} — type to chat via local LLM")
         system_prompt = ""
         try:
-            from pathlib import Path as _P
+            from pathlib import Path as _P  # noqa: F401
             for cand in [Path("core/prompt.txt"), Path(__file__).parent / "core" / "prompt.txt"]:
                 if cand.exists():
                     system_prompt = cand.read_text(encoding="utf-8")[:4000]

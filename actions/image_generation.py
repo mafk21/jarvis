@@ -80,7 +80,7 @@ def image_generation(parameters: dict, player=None, **_):
 
     # Local SD fallback stub
     try:
-        import diffusers  # type: ignore
+        import diffusers  # type: ignore  # noqa: F401
         return ("No image was created: local Stable Diffusion is detected but its pipeline is not implemented. "
                 "Configure a Gemini or OpenAI key for image generation.")
     except ImportError:

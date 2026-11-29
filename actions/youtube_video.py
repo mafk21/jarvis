@@ -2,21 +2,18 @@
 import json
 import re
 import sys
-import time
-import subprocess
-import shutil
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote_plus
 
 try:
-    import pyautogui
+    import pyautogui  # noqa: F401
     _PYAUTOGUI = True
 except Exception:
     _PYAUTOGUI = False
 
 try:
-    import numpy as np
+    import numpy as np  # noqa: F401
     _NUMPY = True
 except ImportError:
     _NUMPY = False
@@ -33,7 +30,7 @@ try:
 except ImportError:
     _TRANSCRIPT_OK = False
 
-from core.platform_info import get_os, is_windows, is_mac, is_linux
+from core.platform_info import is_windows, is_mac, is_linux
 
 
 def _get_base_dir() -> Path:
@@ -308,7 +305,7 @@ def _handle_play(parameters: dict, player) -> str:
         _open_url(video_url)
         return f"Playing: {query}"
 
-    print(f"[YouTube] ⚠️ Scrape failed, opening filtered search page")
+    print("[YouTube] ⚠️ Scrape failed, opening filtered search page")
     fallback_url = (
         f"https://www.youtube.com/results"
         f"?search_query={quote_plus(query)}"

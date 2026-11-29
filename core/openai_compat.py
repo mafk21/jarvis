@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import base64
 import io
-import json
-import struct
 import threading
 import time
 import wave

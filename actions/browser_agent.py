@@ -1,5 +1,4 @@
 """Goal-Driven Browser — Phase 6.3: risk-based permission policy (low/medium/high), safe messaging review."""
-import pathlib
 
 def browser_agent(parameters: dict, player=None, **_):
     goal=str(parameters.get("goal") or parameters.get("task") or "").strip()

@@ -7,11 +7,10 @@ from typing import Any
 from .affect import explain_affect
 from .context import SoulContextInputs
 from .models import (
-    AffectState, EDITION_OVERLAYS, Edition, IdentityProfile, InitiativePolicy, RelationshipState,
+    AffectState, EDITION_OVERLAYS, Edition, RelationshipState,
     SoulState, TraitRange, TraitStatus, ValidationError,
 )
 from .service import SoulService, project_runtime_commitments
-from .store import RevisionConflict
 
 
 class SoulStudioAPI:

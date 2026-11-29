@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable
 
-from core import confirm, desktop_shortcut, system_doctor
+from core import confirm, desktop_shortcut
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKUP_ROOT = ROOT / "config" / "repair_backups"

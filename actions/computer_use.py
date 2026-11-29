@@ -23,28 +23,26 @@ click_by_id / type_by_id with the chosen ID.
 
 from __future__ import annotations
 
-import json
 import sys
-from pathlib import Path
 from typing import Optional
 
 # ── Optional dependencies ─────────────────────────────────────────────────
 
 try:
-    import pyautogui  # type: ignore
+    import pyautogui  # type: ignore  # noqa: F401
     _PYAUTOGUI = True
 except Exception:  # pragma: no cover
     _PYAUTOGUI = False
 
 try:
-    from PIL import Image, ImageDraw, ImageFont  # type: ignore
+    from PIL import Image, ImageDraw, ImageFont  # type: ignore  # noqa: F401
     _PIL = True
 except ImportError:  # pragma: no cover
     _PIL = False
 
 _before_cv2_path = list(sys.path)
 try:
-    import cv2  # type: ignore
+    import cv2  # type: ignore  # noqa: F401
     _CV2 = True
 except Exception:  # pragma: no cover
     # OpenCV may prepend its package directory before a native-library failure.
@@ -56,9 +54,6 @@ from actions.computer_control import (
     _click as _cc_click,
     _type as _cc_type,
     _move as _cc_move,
-    _press as _cc_press,
-    _hotkey as _cc_hotkey,
-    _require_pyautogui as _cc_require_pyautogui,
 )
 
 # ── Element detection ─────────────────────────────────────────────────────
