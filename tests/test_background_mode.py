@@ -64,7 +64,8 @@ def test_native_background_dock_bottom_right_expand_type_and_collapse():
         assert dock._muted is False
         dock._input.setText("what is on my schedule today?")
         dock._handle_send()
-        assert sent_messages == ["what is on my schedule today?"]
+        # General mode prefixes the text so the model does not inspect the screen.
+        assert sent_messages == ["Answer without inspecting the screen or camera: what is on my schedule today?"]
         assert dock._input.text() == ""
 
         # 4. Live speaking / audio level / Female theme updates work seamlessly
@@ -138,7 +139,7 @@ def test_background_surface_preference_is_validated(monkeypatch):
     monkeypatch.setattr(config_manager, "load_api_keys", lambda: {"background_surface": "notch"})
     assert config_manager.get_background_surface() == "notch"
     monkeypatch.setattr(config_manager, "load_api_keys", lambda: {"background_surface": "unexpected"})
-    assert config_manager.get_background_surface() == "corner"
+    assert config_manager.get_background_surface() == "notch"  # default is the notch
 
     saved = {}
     monkeypatch.setattr(config_manager, "_patch_config", lambda **values: saved.update(values))
