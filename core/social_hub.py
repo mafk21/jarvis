@@ -49,6 +49,7 @@ from core import confirm as confirm_gate
 from core import security_vault
 from memory import accounts
 from core.instagram_direct import InstagramSession, RecipientError, SendRejected, DeliveryUnknown, exact_thread, receipt_id, normalize_username
+from core.swallow import note as _note_swallowed
 
 SOCIAL_PLATFORMS: dict[str, dict[str, Any]] = {
     "instagram": {
@@ -199,8 +200,8 @@ def socials_root_dir() -> Path:
     root.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(root, stat.S_IRWXU)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return root
 
 
@@ -217,8 +218,8 @@ def save_encrypted_cookies(platform: str, cookies: list[dict[str, Any]]) -> None
     fp.write_text(enc, encoding="utf-8")
     try:
         os.chmod(fp, stat.S_IRUSR | stat.S_IWUSR)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
 
 def load_encrypted_cookies(platform: str) -> list[dict[str, Any]]:
@@ -239,8 +240,8 @@ def clear_encrypted_cookies(platform: str) -> None:
     try:
         if fp.exists():
             fp.unlink()
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
 
 # ── Tier 1: Zero-Window Direct Authenticated HTTP API (Instagram & Reddit) ───
@@ -288,8 +289,8 @@ def _set_session_health(platform: str, health: str) -> None:
             bridge = get_active_bridge()
             if bridge is not None:
                 bridge.push_integrations()
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
 
 def _ig_client(cookies: dict[str, str]) -> InstagramSession:
@@ -427,8 +428,8 @@ def _ig_api_fetch_inbox(
                                 notif_rows.append(f"• {txt}")
                         if notif_rows:
                             parts.append("--- Instagram Notifications ---\n" + "\n".join(notif_rows))
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
             return {"ok": True, "summary": "\n\n".join(parts), "threads": threads}
     except Exception:
@@ -781,8 +782,8 @@ def import_cookies_from_browser(
                 save_encrypted_cookies(plat, matched)
                 try:
                     _CDP.inject_cookies(matched)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
                 src_label = f"{cand_browser}:{cand_profile}" if cand_profile else cand_browser
                 accounts.connect_account(
                     plat,
@@ -802,8 +803,8 @@ def import_cookies_from_browser(
                 if callable(on_connected):
                     try:
                         on_connected()
-                    except Exception:
-                        pass
+                    except Exception as _swallowed:
+                        _note_swallowed(__name__, _swallowed)
                 return {
                     "ok": True,
                     "platform": plat,
@@ -987,8 +988,8 @@ class _NativeCdpSocialBrowser:
                 self._port = port
                 self._headless = None  # recovered session; never restart just to switch modes
                 return True
-        except (OSError, ValueError, IndexError, TypeError, AttributeError, httpx.HTTPError):
-            pass
+        except (OSError, ValueError, IndexError, TypeError, AttributeError, httpx.HTTPError) as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         # Older releases used a fixed random port, so Chrome did not write
         # DevToolsActivePort. Recover those via their exact profile arguments.
         owners = _profile_browser_processes(profile_dir)
@@ -1021,8 +1022,8 @@ class _NativeCdpSocialBrowser:
                         lambda c, ws: c.send_cmd(ws, "Browser.close", timeout=2.0),
                         timeout=3.0,
                     )
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         if self._proc is not None:
             try:
                 if self._proc.poll() is None:
@@ -1031,8 +1032,8 @@ class _NativeCdpSocialBrowser:
             except Exception:
                 try:
                     self._proc.kill()
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
         self._proc = None
         if not os.environ.get("JARVIS_SOCIALS_CDP_PORT", "").strip():
             self._port = 0
@@ -1098,8 +1099,8 @@ class _NativeCdpSocialBrowser:
                                 urlsplit(response.json().get("webSocketDebuggerUrl", "")).path == lines[1]):
                             self._port = candidate
                             break
-                except (OSError, ValueError, IndexError, TypeError, AttributeError, httpx.HTTPError):
-                    pass
+                except (OSError, ValueError, IndexError, TypeError, AttributeError, httpx.HTTPError) as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
                 code = self._proc.poll()
                 if code is not None:
                     self._proc = None
@@ -1128,8 +1129,8 @@ class _NativeCdpSocialBrowser:
             if all_saved:
                 try:
                     self.inject_cookies(all_saved)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
             return self._port
 
@@ -1206,8 +1207,8 @@ class _NativeCdpSocialBrowser:
             if not headless:
                 try:
                     await conn.send_cmd(ws, "Page.bringToFront")
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
             if force_navigate and url and cur_url.rstrip("/") != url.rstrip("/"):
                 await conn.send_cmd(ws, "Page.navigate", {"url": url})
 
@@ -1272,16 +1273,16 @@ class _NativeCdpSocialBrowser:
 
         try:
             self.run_on_tab(ws_url, _wipe, timeout=10.0)
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         keys = [k for k in self._tab_ids if k == platform or k.startswith(platform + ":")]
         for key in keys:
             tid = self._tab_ids.pop(key, None)
             if tid:
                 try:
                     httpx.get(f"http://127.0.0.1:{self._port}/json/close/{tid}", timeout=2.0)
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
     def run_on_tab(
         self,
@@ -1362,8 +1363,8 @@ async def _cdp_dismiss_popups(conn: _CdpConnection, ws: Any) -> None:
         n = await _cdp_eval_json(conn, ws, js)
         if n:
             await asyncio.sleep(0.3)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
 
 async def _cdp_trusted_click(conn: _CdpConnection, ws: Any, x: float, y: float) -> None:
@@ -1497,8 +1498,8 @@ def _probe_platform_authenticated(platform: str, ws_url: str | None = None) -> t
                     save_encrypted_cookies(platform, plat_cookies)
                 _set_session_health(platform, "authenticated")
                 return True, ""
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     return False, ""
 
@@ -1572,8 +1573,8 @@ async def _cdp_apply_hud_viewport(conn: _CdpConnection, ws: Any, layout: str) ->
                 "mobile": False,
             },
         )
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return width, height
 
 
@@ -1651,8 +1652,8 @@ def open_social_in_hud(
         br = get_active_bridge()
         if br is not None:
             br.set_social_hud(hud_payload)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
     return {
         "ok": True,
@@ -1694,8 +1695,8 @@ def show_social_failure_in_hud(platform: str, target_id: str) -> bool:
         bridge = get_active_bridge()
         if bridge is not None:
             bridge.set_social_hud(payload)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return True
 
 
@@ -1708,8 +1709,8 @@ def close_social_hud() -> dict[str, Any]:
         br = get_active_bridge()
         if br is not None:
             br.set_social_hud(None)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return {"ok": True}
 
 
@@ -1936,8 +1937,8 @@ def _start_login_watcher(
                         """
                         try:
                             _CDP.run_on_tab(tab_ws, lambda c, w: _cdp_eval_json(c, w, toast_js), timeout=4.0)
-                        except Exception:
-                            pass
+                        except Exception as _swallowed:
+                            _note_swallowed(__name__, _swallowed)
 
                     # Update HUD viewport state if open
                     with _HUD_SOCIAL_LOCK:
@@ -1950,14 +1951,14 @@ def _start_login_watcher(
                                 br = get_active_bridge()
                                 if br is not None:
                                     br.set_social_hud(dict(_HUD_SOCIAL_SESSIONS["current"]))
-                            except Exception:
-                                pass
+                            except Exception as _swallowed:
+                                _note_swallowed(__name__, _swallowed)
 
                     if callable(on_connected):
                         try:
                             on_connected()
-                        except Exception:
-                            pass
+                        except Exception as _swallowed:
+                            _note_swallowed(__name__, _swallowed)
 
                     # Crucial: if login happened in a visible sign-in popup window, close that popup
                     # automatically after saving cookies so all future checks stay 100% invisible!
@@ -2044,8 +2045,8 @@ def start_social_login(
         if callable(on_connected):
             try:
                 on_connected()
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return {
             "ok": True,
             "platform": plat,
@@ -2140,8 +2141,8 @@ def _ensure_platform_ready(
             try:
                 _CDP.ensure_browser(headless=True)
                 _cookie_dict(platform)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return True, "saved browser session; authentication will be checked by the operation"
 
     # 1. Silent browser cookie import (0 windows)
@@ -2164,8 +2165,8 @@ def _ensure_platform_ready(
                     permission=str((rec or {}).get("permission") or "ask"),
                 )
                 return True, "ok"
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
     # 3. Not signed in yet -> open sign-in right inside JARVIS's own HUD (NOT an external desktop window!)
     lbl = SOCIAL_PLATFORMS[platform]["label"]
@@ -2303,8 +2304,8 @@ def check_social_inbox(
                         instruction=f"Summarize the latest 3–5 {spec['label']} notifications concisely.",
                     )
                     reports.append(f"--- {spec['label']} Notifications ---\n{n_digest}")
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
         except Exception as exc:
             reports.append(f"• {spec['label']}: Could not inspect inbox ({exc})")
 
@@ -2705,8 +2706,8 @@ def _ig_open_thread_id() -> str:
             tid = thread_id_from_url(str(page.get("url") or ""))
             if tid:
                 return tid
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return ""
 
 
@@ -2796,8 +2797,8 @@ def stage_or_send_social_message(
         if on_result:
             try:
                 on_result(result)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         return result
 
     if perm == "full" or (plat == "instagram" and not _instagram_send_confirmation_required()):

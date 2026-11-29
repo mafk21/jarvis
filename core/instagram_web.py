@@ -14,6 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from core.instagram_direct import DeliveryUnknown, RecipientError, receipt_id, exact_thread, normalize_username
+from core.swallow import note as _note_swallowed
 
 _LOCK = threading.Lock()
 
@@ -542,8 +543,8 @@ class InstagramMessageRun:
                     for key in ("visible_dialogs", "visible_inputs", "selectable_rows", "exact_rows", "login_form"):
                         if type(observed.get(key)) in (int, bool):
                             report[key] = observed[key]
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         if self.page is not None:
             report["page_state"] = _page_state(self.page)
         try:
@@ -557,8 +558,8 @@ class InstagramMessageRun:
                 os.replace(temporary, target)
             finally:
                 temporary.unlink(missing_ok=True)
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         return report
 
     def fail(self, exc):
@@ -569,8 +570,8 @@ class InstagramMessageRun:
         if not self.attempted and self.target_id:
             try:
                 shown = self.hub.show_social_failure_in_hud("instagram", self.target_id)
-            except Exception:
-                pass
+            except Exception as _swallowed:
+                _note_swallowed(__name__, _swallowed)
         suffix = " The actual failed page is open in the HUD." if shown else ""
         if self.attempted:
             raise DeliveryUnknown(f"[IG:{self.stage}] The send was attempted but its result is unknown. Check the chat before retrying. No automatic retry was made.") from exc
@@ -607,8 +608,8 @@ class InstagramMessageRun:
             if self.playwright is not None:
                 try:
                     self.playwright.stop()
-                except Exception:
-                    pass
+                except Exception as _swallowed:
+                    _note_swallowed(__name__, _swallowed)
 
 
 def send_instagram_message(hub, recipient: str, message: str, *, expected_sender: dict | None = None) -> str:

@@ -29,6 +29,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from typing import Any
+from core.swallow import note as _note_swallowed
 
 
 def _base() -> pathlib.Path:
@@ -200,8 +201,8 @@ def is_service_connected(service: str) -> bool:
             return True
         if svc == "spotify" and cfg.get("spotify_client_id") and cfg.get("spotify_client_secret"):
             return True
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return False
 
 
@@ -252,8 +253,8 @@ def connect_account(
                 spotify_client_id=cur.get("client_id", ""),
                 spotify_client_secret=cur.get("client_secret", ""),
             )
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
     connected = _is_rec_connected({**cur, "service": svc})
     return {"service": svc, "permission": permission, "connected": connected}
@@ -304,8 +305,8 @@ def disconnect_account(service: str) -> str:
             cm._patch_config(telegram_bot_token="")
         elif svc == "spotify":
             cm._patch_config(spotify_client_id="", spotify_client_secret="")
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return f"Disconnected {svc}."
 
 
@@ -623,8 +624,8 @@ def save_onboarding_integrations(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         from memory import config_manager as cm
         cm.save_integrations_onboarding_done(True)
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
 
     return {
         "ok": True,
@@ -692,8 +693,8 @@ def exchange_google_oauth_code(
                 headers={"Authorization": f"Bearer {access_token}"},
             )
             user_email = str(prof.get("emailAddress") or "")
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
 
     for svc in ("gmail", "google_drive", "google_calendar"):
         connect_account(
@@ -748,8 +749,8 @@ def get_google_access_token(service: str = "google_drive") -> str | None:
                     if get_account(s):
                         connect_account(s, token=new_tok, expires_at=new_exp)
                 return new_tok
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
     return tok or None
 
 
@@ -772,8 +773,8 @@ def oauth_url(service: str, redirect: str = "http://127.0.0.1:8765/api/oauth/goo
         comp = cm.load_api_keys().get("composio_api_key", "")
         if comp:
             return f"https://app.composio.dev/auth/{svc}?redirect={redirect}&api_key={comp[:6]}…"
-    except Exception:
-        pass
+    except Exception as _swallowed:
+        _note_swallowed(__name__, _swallowed)
     return (
         f"OAuth not configured for {svc}. Open HUD -> Integrations to enter your "
         f"{svc} token / App Password / Google Client ID, or skip if not needed."
@@ -805,8 +806,8 @@ def _http_json(
         err_body = ""
         try:
             err_body = e.read().decode("utf-8", errors="replace")[:300]
-        except Exception:
-            pass
+        except Exception as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         raise RuntimeError(f"HTTP {e.code}: {err_body or e.reason}") from e
 
 

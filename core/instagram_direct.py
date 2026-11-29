@@ -11,6 +11,7 @@ import unicodedata
 from urllib.parse import urlencode, urlsplit
 
 import httpx
+from core.swallow import note as _note_swallowed
 
 
 class RecipientError(RuntimeError):
@@ -157,8 +158,8 @@ class InstagramSession:
             if result.status_code == 200 and isinstance(payload, dict) and payload.get("status") != "fail":
                 return self._observe(result)
             self._observe(result)
-        except (httpx.HTTPError, ValueError):
-            pass
+        except (httpx.HTTPError, ValueError) as _swallowed:
+            _note_swallowed(__name__, _swallowed)
         self.browser = True
         return self._observe(self._fetch(url, "GET"))
 
