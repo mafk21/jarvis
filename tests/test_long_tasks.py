@@ -144,6 +144,11 @@ def test_durable_workflow_executes_real_steps_checkpoints_and_chains_output(tmp_
         {"tool": "second", "params": {"value": "${previous.output}"}},
     ], title="Real workflow")
     done = _wait_for(mgr, rec["id"], {"completed"})
+    # The notice is written just after the status flips; wait for it instead of racing it.
+    end = time.monotonic() + 3
+    while not done.get("notified_at") and time.monotonic() < end:
+        time.sleep(0.01)
+        done = mgr.get(rec["id"])
     mgr.stop()
     assert calls == [("first", {"query": "go"}), ("second", {"value": "alpha"})]
     steps = done["target"]["steps"]
