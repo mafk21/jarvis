@@ -45,7 +45,7 @@ def start_job(cmd: str, cwd: str = "", shell: bool = True, timeout: int = 300) -
             rec["status"] = "done" if proc.returncode == 0 else f"exit {proc.returncode}"
         except subprocess.TimeoutExpired:
             try: proc.kill()
-            except: pass
+            except Exception: pass
             rec["status"] = "timeout"
         except Exception as e:
             rec["status"] = f"error: {e}"
@@ -68,7 +68,7 @@ def kill_job(jid: str) -> str:
     proc = rec.get("proc")
     if proc and proc.poll() is None:
         try: proc.terminate()
-        except: pass
+        except Exception: pass
         rec["status"] = "killed"
         return f"Job {jid} killed"
     return f"Job {jid} already {rec['status']}"

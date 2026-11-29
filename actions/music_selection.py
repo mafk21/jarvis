@@ -64,7 +64,7 @@ def music_selection(parameters: dict, player=None, **_):
         txt=str(parameters.get("text",""))
         if txt and player and hasattr(player, "_input"):
             try: player._input.setText(txt); return f"Pasted to input: {txt[:80]}"
-            except: pass
+            except Exception: pass
         return f"Text: {txt}"
     return "Music: next/prev/playing. Selection: summarize/translate (copies from clipboard). Example: action=next or action=summarize"
 

@@ -30,6 +30,7 @@ if _platform.system() == "Windows":
 # down on startup. Reconfiguring to UTF-8 with a replacement fallback costs
 # nothing and makes the app launch the same way in every locale.
 import sys as _sys
+from core.tasks import keep as _keep_task
 
 for _stream in ("stdout", "stderr"):
     try:
@@ -1348,7 +1349,7 @@ class JarvisLive:
             try:
                 loop = asyncio.get_event_loop()
                 if loop.is_running():
-                    loop.create_task(_send())
+                    _keep_task(loop.create_task(_send()))
             except Exception:
                 pass
         except Exception as e:
@@ -2724,7 +2725,7 @@ class JarvisLive:
             await asyncio.sleep(1.5)
             import os as _os
             _os._exit(0)
-        asyncio.create_task(_do_shutdown())
+        _keep_task(asyncio.create_task(_do_shutdown()))
         return result
 
     async def _tool_run_action(self, fc, name: str, args: dict, loop, result):
@@ -3204,7 +3205,7 @@ class JarvisLive:
                                 _recall_note = self._recall_fresh(full_in)
                                 self._recall_observe("user", full_in)
                                 if _recall_note:
-                                    asyncio.create_task(self._recall_inject(_recall_note))
+                                    _keep_task(asyncio.create_task(self._recall_inject(_recall_note)))
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("user", full_in, speaker="You", channel="voice")
@@ -3216,11 +3217,11 @@ class JarvisLive:
                                 except Exception:
                                     pass
                                 if self._dashboard:
-                                    asyncio.create_task(self._dashboard.broadcast({
+                                    _keep_task(asyncio.create_task(self._dashboard.broadcast({
                                         "type": "log", "speaker": "user",
                                         "text": full_in,
                                         "ts": datetime.now().isoformat(),
-                                    }))
+                                    })))
                             in_buf = []
 
                             full_out = " ".join(out_buf).strip() or " ".join(model_txt_buf).strip()
@@ -3241,11 +3242,11 @@ class JarvisLive:
                                 except Exception:
                                     pass
                                 if self._dashboard:
-                                    asyncio.create_task(self._dashboard.broadcast({
+                                    _keep_task(asyncio.create_task(self._dashboard.broadcast({
                                         "type": "log", "speaker": "jarvis",
                                         "text": full_out,
                                         "ts": datetime.now().isoformat(),
-                                    }))
+                                    })))
                             out_buf = []
                             model_txt_buf = []
                             if (
@@ -3263,11 +3264,11 @@ class JarvisLive:
                                 async def _cam_close():
                                     await asyncio.sleep(2.0)
                                     self.ui.stop_camera_stream()
-                                asyncio.create_task(_cam_close())
+                                _keep_task(asyncio.create_task(_cam_close()))
 
                     if response.tool_call:
                         self._interrupted = False
-                        asyncio.create_task(self._dispatch_tool_call(response.tool_call))
+                        _keep_task(asyncio.create_task(self._dispatch_tool_call(response.tool_call)))
         except Exception as e:
             print(f"[JARVIS] ❌ Recv: {e}")
             traceback.print_exc()
@@ -3611,7 +3612,7 @@ class JarvisLive:
                 print(f"[JARVIS] Briefing phase 2 failed: {e}")
                 self.ui.write_log("SYS: Could not fetch the news for the briefing.")
 
-        asyncio.create_task(_deliver_news())
+        _keep_task(asyncio.create_task(_deliver_news()))
 
     # ── Session memory ──────────────────────────────────────────────────────────
 
@@ -4469,7 +4470,7 @@ class JarvisLive:
                 self.session = None
                 # Only save if there was a real conversation (≥3 turns)
                 if len(self._session_log) >= 3:
-                    asyncio.create_task(self._save_session_summary())
+                    _keep_task(asyncio.create_task(self._save_session_summary()))
 
             self.set_speaking(False)
             self.ui.set_state("SLEEPING")

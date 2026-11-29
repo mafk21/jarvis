@@ -57,6 +57,7 @@ from memory import config_manager as cfg
 from memory import memory_manager as mm
 from memory import timeline
 from memory import taste_manager
+from core.tasks import keep as _keep_task
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_HUD_DIR = BASE_DIR / "apex_ui" / "static_hud"
@@ -597,7 +598,7 @@ class ApexHudBridge:
             # Construct the coroutine on its owning loop, not on the audio/tool
             # thread: a close race must not leak an unawaited coroutine.
             if not loop.is_closed():
-                asyncio.create_task(self._async_broadcast(payload))
+                _keep_task(asyncio.create_task(self._async_broadcast(payload)))
         try:
             loop.call_soon_threadsafe(dispatch)
         except RuntimeError as _swallowed:
@@ -2657,6 +2658,7 @@ class ApexHudBridge:
                 snap = await asyncio.to_thread(self._get_soul_api().snapshot)
                 return JSONResponse({"ok": True, "soul": snap})
             except Exception as exc:
+                _note_swallowed(__name__, exc)
                 return JSONResponse({"ok": False, "error": "Service temporarily unavailable"}, status_code=503)
 
         @app.get("/api/hud/soul/export")
@@ -2665,6 +2667,7 @@ class ApexHudBridge:
                 export = await asyncio.to_thread(self._get_soul_api().export)
                 return JSONResponse({"ok": True, "export": export})
             except Exception as exc:
+                _note_swallowed(__name__, exc)
                 return JSONResponse({"ok": False, "error": "Service temporarily unavailable"}, status_code=503)
 
         @app.post("/api/hud/soul")
@@ -2804,6 +2807,7 @@ class ApexHudBridge:
                 up_req = client.build_request("GET", src, headers=upstream_headers)
                 up_resp = await client.send(up_req, stream=True)
             except Exception as exc:
+                _note_swallowed(__name__, exc)
                 await client.aclose()
                 return JSONResponse({"error": "Upstream media unavailable"}, status_code=502)
 
@@ -2863,6 +2867,7 @@ class ApexHudBridge:
                     "<script>setTimeout(()=>window.close(),1800)</script></body></html>"
                 )
             except Exception as exc:
+                _note_swallowed(__name__, exc)
                 return HTMLResponse(
                     "<html><body style='background:#050b14;color:#ff8090;font-family:sans-serif;padding:40px;text-align:center'>"
                     "<h2>Google OAuth Error</h2><p>Authorization failed. Return to JARVIS and try again.</p></body></html>",

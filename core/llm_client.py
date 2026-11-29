@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable, Generator
 
 import requests
+from core.swallow import note as _note_swallowed
 
 # Matches a sentence boundary: [.!?] followed by whitespace, or a blank line.
 # Avoids splitting on decimals (3.5) because those have no space after the dot.
@@ -79,6 +80,7 @@ def ensure_ollama_running(timeout: int = 15) -> bool:
                 print(f"[LLM] Server at {url} returned non-200.  Is it running?")
             return ok
         except Exception as e:
+            _note_swallowed(__name__, e)
             print(
                 f"[LLM] Cannot reach OpenAI-compatible server at {url}.\n"
                 "      Make sure LM Studio / LocalAI / Jan is running and the server is started."
