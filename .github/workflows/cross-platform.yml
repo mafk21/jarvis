@@ -57,7 +57,10 @@ jobs:
           cache: pip
       - name: Native Linux runtime libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libportaudio2 libgl1 libegl1 libxkbcommon-x11-0
+        run: |
+          # Best effort: the runner image sometimes lacks the Ubuntu package index.
+          sudo apt-get update || true
+          sudo apt-get install -y libportaudio2 libgl1 libegl1 libxkbcommon-x11-0 || echo "optional system libraries not installed"
       - run: python -m pip install --upgrade pip
       - name: Install actual OS-filtered application requirements
         run: python -m pip install -r requirements.txt pytest pytest-asyncio pytest-github-actions-annotate-failures
@@ -85,7 +88,10 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       - name: Native Linux runtime libraries
-        run: sudo apt-get update && sudo apt-get install -y libportaudio2 libgl1 libegl1 libxkbcommon-x11-0
+        run: |
+          # Best effort: the runner image sometimes lacks the Ubuntu package index.
+          sudo apt-get update || true
+          sudo apt-get install -y libportaudio2 libgl1 libegl1 libxkbcommon-x11-0 || echo "optional system libraries not installed"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -r requirements.txt pytest pytest-asyncio pytest-rerunfailures
       # --reruns 2: a few real-time audio and thread tests are timing sensitive on shared runners.
