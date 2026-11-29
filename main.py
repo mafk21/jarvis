@@ -3136,7 +3136,10 @@ class JarvisLive:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
                                 self._session_log.append(f"User: {full_in}")
+                                _recall_note = self._recall_fresh(full_in)
                                 self._recall_observe("user", full_in)
+                                if _recall_note:
+                                    asyncio.create_task(self._recall_inject(_recall_note))
                                 try:
                                     from memory.timeline import append_turn
                                     append_turn("user", full_in, speaker="You", channel="voice")
@@ -3546,6 +3549,34 @@ class JarvisLive:
         asyncio.create_task(_deliver_news())
 
     # ── Session memory ──────────────────────────────────────────────────────────
+
+    def _recall_fresh(self, text: str) -> str:
+        """Relevant long-term notes for this turn that were not shown yet; "" if none."""
+        try:
+            from core.session_privacy import enabled as _inc
+            if _inc():
+                return ""
+            from memory.config_manager import get_adaptive_learning_enabled
+            if not get_adaptive_learning_enabled():
+                return ""
+            from core.recall import fresh_context
+            if not hasattr(self, "_recall_shown"):
+                self._recall_shown = set()
+            return fresh_context(text, self._recall_shown)
+        except Exception as e:
+            print(f"[Recall] per-turn lookup failed: {e}")
+            return ""
+
+    async def _recall_inject(self, note: str) -> None:
+        """Add the note to the live session as context only; it does not trigger a reply."""
+        try:
+            if self.session is not None:
+                await self.session.send_client_content(
+                    turns={"role": "user", "parts": [{"text": note}]},
+                    turn_complete=False,
+                )
+        except Exception as e:
+            print(f"[Recall] per-turn injection failed: {e}")
 
     def _recall_observe(self, role: str, text: str) -> None:
         """Feed the layered recall store; skipped in incognito or when learning is off."""
