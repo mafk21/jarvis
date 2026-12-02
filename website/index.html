@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis | A personal AI assistant by Muteb Alshahrani</title>
+<meta name="description" content="Jarvis is a personal AI assistant that sees your screen, talks with you, remembers, and keeps working after you close it. Built by Muteb Alshahrani, a student from Alkhobar.">
+<meta name="keywords" content="Jarvis, personal AI assistant, AI assistant, voice assistant, screen understanding, AI memory, computer control, Muteb Alshahrani, Dr.Abo3tab, Alkhobar, Saudi Arabia, جارفس, مساعد ذكاء اصطناعي, متعب الشهراني">
+<meta name="author" content="Muteb Alshahrani">
+<meta name="creator" content="Muteb Alshahrani (Dr.Abo3tab)">
+<meta name="application-name" content="Jarvis">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F1EDE3">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://jarvis-muteb.vercel.app/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jarvis">
+<meta property="og:url" content="https://jarvis-muteb.vercel.app/">
+<meta property="og:title" content="Jarvis | A personal AI that sees, speaks and remembers">
+<meta property="og:description" content="Voice, screen understanding, 13 skills, 5-layer memory and computer control. Built by one student, Muteb Alshahrani.">
+<meta property="og:image" content="https://jarvis-muteb.vercel.app/og-image.jpg">
+<meta property="og:image:secure_url" content="https://jarvis-muteb.vercel.app/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jarvis: a personal AI that sees, speaks and remembers, shown with the Jarvis HUD portrait">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ar_SA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jarvis | A personal AI that sees, speaks and remembers">
+<meta name="twitter:description" content="Voice, screen understanding, 13 skills, 5-layer memory and computer control. Built by one student.">
+<meta name="twitter:image" content="https://jarvis-muteb.vercel.app/og-image.jpg">
+<meta name="twitter:image:alt" content="Jarvis: a personal AI that sees, speaks and remembers">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://jarvis-muteb.vercel.app/#site","url":"https://jarvis-muteb.vercel.app/","name":"Jarvis","description":"Jarvis is a personal AI assistant that sees your screen, talks with you, remembers, and keeps working after you close it. Built by Muteb Alshahrani, a student from Alkhobar.","inLanguage":["en","ar"],"publisher":{"@id":"https://jarvis-muteb.vercel.app/#muteb"}},{"@type":"SoftwareApplication","@id":"https://jarvis-muteb.vercel.app/#app","name":"Jarvis","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows, macOS, Linux","description":"A personal AI assistant with voice conversation, screen understanding, 13 skills, 5-layer memory, long-term tasks and computer control.","url":"https://jarvis-muteb.vercel.app/","image":"https://jarvis-muteb.vercel.app/og-image.jpg","author":{"@id":"https://jarvis-muteb.vercel.app/#muteb"},"sameAs":["https://github.com/mafk21/jarvis"]},{"@type":"Person","@id":"https://jarvis-muteb.vercel.app/#muteb","name":"Muteb Alshahrani","alternateName":"Dr.Abo3tab","url":"https://muteb-portfolio.vercel.app","email":"mailto:mbm143105@gmail.com","sameAs":["https://github.com/mafk21","https://www.instagram.com/dr.abo3tab/","https://www.snapchat.com/add/dr.abo3tab","https://muteb-portfolio.vercel.app"]}]}</script>
+<style>
+@font-face{font-family:'Bricolage Grotesque';font-weight:400;font-display:swap;src:url(fonts/f2.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-weight:700;font-display:swap;src:url(fonts/f5.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-weight:800;font-display:swap;src:url(fonts/f6.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-weight:400;font-display:swap;src:url(fonts/f8.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-weight:500;font-display:swap;src:url(fonts/f9.woff2) format('woff2')}
+@font-face{font-family:'Instrument Serif';font-weight:400;font-display:swap;src:url(fonts/f12.woff2) format('woff2')}
+:root{--paper:#F1EDE3;--paper2:#E8E3D6;--ink:#0E2A30;--mut:#5B6E70;--teal:#0F6B6B;--line:rgba(14,42,48,.22);--spring:cubic-bezier(.34,1.56,.5,1);--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background:var(--paper)}
+body{background:var(--paper);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,"Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif;line-height:1.45;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+main,header.top,footer{position:relative;z-index:1}
+.mono{font-family:'Geist',ui-monospace,monospace;font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:500}
+.s{font-family:'Instrument Serif',serif;font-weight:400;color:var(--teal);letter-spacing:0}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+/* top ledger bar */
+.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--ink)}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;height:54px}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.logo span{color:var(--teal)}
+.lang{font:500 12px 'Geist',sans-serif;letter-spacing:.08em;background:transparent;color:var(--ink);border:1px solid var(--ink);padding:8px 12px;cursor:pointer;transition:background .25s,color .25s,transform .4s var(--spring)}
+.lang:hover{background:var(--ink);color:var(--paper)}.lang:active{transform:scale(.94)}
+/* hero */
+.hero{padding:30px 0 0}
+.meta{display:flex;justify-content:space-between;gap:12px}
+h1{font-weight:800;font-size:clamp(44px,12.2vw,132px);line-height:.92;letter-spacing:-.04em;margin:20px 0 22px}
+.wd{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+.wd>i{display:inline-block;font-style:normal;transform:translateY(108%) rotate(4deg);transition:transform 1.1s var(--spring);transition-delay:calc(var(--i)*70ms + 120ms)}
+.ready .wd>i{transform:none}
+h1 .s{font-size:1.08em}
+.lede{font-size:clamp(17px,4.6vw,21px);color:var(--mut);max-width:560px}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 10px}
+.txt2{margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 20px;font:700 15px 'Bricolage Grotesque',sans-serif;text-decoration:none;color:var(--ink);border:1.5px solid var(--ink);background:transparent;cursor:pointer;transition:transform .45s var(--spring),background .25s,color .25s}
+.btn.p{background:var(--teal);border-color:var(--teal);color:var(--paper)}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--ink)}
+.btn:active{transform:scale(.96);box-shadow:none}
+/* specimen frame */
+.fig{position:relative;border:1px solid var(--ink);background:var(--paper2);background-image:radial-gradient(rgba(14,42,48,.22) 1px,transparent 1.2px);background-size:14px 14px}
+.fig .tick{position:absolute;width:11px;height:11px;border-color:var(--ink);border-style:solid;border-width:0}
+.tick.a{top:-1px;left:-1px;border-top-width:3px;border-left-width:3px}.tick.b{top:-1px;right:-1px;border-top-width:3px;border-right-width:3px}
+.tick.c{bottom:-1px;left:-1px;border-bottom-width:3px;border-left-width:3px}.tick.d{bottom:-1px;right:-1px;border-bottom-width:3px;border-right-width:3px}
+.orbbox{aspect-ratio:1/.86;position:relative;touch-action:pan-y}
+#orb{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.cap{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--ink);padding:11px 14px;background:var(--paper)}
+.cap b{color:var(--ink);font-weight:500}
+.dots{display:inline-grid;grid-auto-flow:column;grid-template-rows:repeat(2,5px);gap:2px;vertical-align:middle;margin-inline-end:8px}
+.dots i{width:5px;height:5px;background:var(--teal);opacity:.2;transition:opacity .3s}
+.dots i.on{opacity:1}
+/* sections */
+section{padding:84px 0 0}
+.sh{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ink);padding-top:12px}
+h2{font-weight:800;font-size:clamp(38px,10.5vw,92px);line-height:.95;letter-spacing:-.035em;margin:22px 0 14px}
+h2 .s{font-size:1.08em}
+.lead{color:var(--mut);font-size:clamp(17px,4.4vw,20px);max-width:600px}
+/* ledger rows */
+.rows{margin-top:36px;border-top:1px solid var(--ink)}
+.row{border-bottom:1px solid var(--line);position:relative}
+.row::after{content:"";position:absolute;left:0;bottom:-1px;height:1px;width:100%;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .9s var(--ease)}
+[dir=rtl] .row::after{transform-origin:right}
+.row.in::after{transform:scaleX(1)}
+.row button{width:100%;display:grid;grid-template-columns:44px 1fr 30px;align-items:baseline;gap:6px;text-align:start;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:20px 0}
+.row .n{font:500 12px 'Geist',monospace;color:var(--teal);letter-spacing:.06em}
+.row h3{font-weight:700;font-size:clamp(23px,6.4vw,38px);letter-spacing:-.025em;line-height:1.05}
+.row .pm{width:26px;height:26px;border:1px solid var(--ink);position:relative;align-self:center;transition:transform .5s var(--spring),background .25s}
+.row .pm::before,.row .pm::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:1.5px;background:var(--ink);transform:translate(-50%,-50%);transition:transform .4s var(--spring),background .25s}
+.row .pm::after{transform:translate(-50%,-50%) rotate(90deg)}
+.row.open .pm{background:var(--teal);border-color:var(--teal);transform:rotate(180deg)}
+.row.open .pm::before,.row.open .pm::after{background:var(--paper)}
+.row.open .pm::after{transform:translate(-50%,-50%) rotate(0)}
+.row .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease)}
+.row.open .body{grid-template-rows:1fr}
+.row .body>div{overflow:hidden}
+.row .body p{padding:0 0 22px 50px;color:var(--mut);font-size:17px;max-width:560px}
+[dir=rtl] .row .body p{padding:0 50px 22px 0}
+/* numbers */
+.tbl{display:grid;grid-template-columns:1fr 1fr;margin-top:34px;border-top:1px solid var(--ink);border-left:1px solid var(--ink)}
+[dir=rtl] .tbl{border-left:0;border-right:1px solid var(--ink)}
+.cell{border-right:1px solid var(--ink);border-bottom:1px solid var(--ink);padding:18px 16px 20px;min-height:168px;display:flex;flex-direction:column;justify-content:space-between;background:var(--paper);transition:background .3s}
+[dir=rtl] .cell{border-right:0;border-left:1px solid var(--ink)}
+.cell:hover{background:var(--paper2)}
+.cell b{font-weight:800;font-size:clamp(52px,16vw,108px);letter-spacing:-.05em;line-height:.9;font-variant-numeric:tabular-nums}
+.cell:nth-child(1) b,.cell:nth-child(4) b{color:var(--teal)}
+@media(min-width:760px){.tbl{grid-template-columns:repeat(4,1fr)}}
+.quote{margin-top:30px;font-family:'Instrument Serif',serif;font-size:clamp(26px,7vw,44px);line-height:1.1;max-width:760px}
+.quote em{font-style:normal;color:var(--teal)}
+/* teal band */
+.band{background:var(--teal);color:var(--paper);margin-top:90px;padding:70px 0 74px;background-image:radial-gradient(rgba(241,237,227,.22) 1px,transparent 1.3px);background-size:14px 14px}
+.band .mono{color:#bfe6e3}
+.band h2{margin-top:18px}.band h2 .s{color:#cdeeea}
+.band .rows{border-top-color:var(--paper)}
+.band .row{border-bottom-color:rgba(241,237,227,.3)}
+.band .row::after{background:var(--paper)}
+.band .sh{border-top-color:var(--paper)}
+.band .body p,.band .lead{color:#d4ece9}
+.band .row .pm{border-color:var(--paper)}.band .row .pm::before,.band .row .pm::after{background:var(--paper)}
+.band .row.open .pm{background:var(--paper);border-color:var(--paper)}.band .row.open .pm::before,.band .row.open .pm::after{background:var(--teal)}
+.band .row .n{color:#bfe6e3}
+/* facts */
+.facts{margin-top:34px;border-top:1px solid var(--ink)}
+.facts div{display:flex;justify-content:space-between;gap:20px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.facts div span:last-child{font-weight:700;font-size:19px;text-align:end}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+footer{margin-top:90px;border-top:1px solid var(--ink);padding:22px 0 calc(40px + env(safe-area-inset-bottom))}
+footer .wrap{display:flex;flex-direction:column;gap:10px}
+footer .ar{font-size:22px;font-weight:700;color:var(--teal)}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform 1s var(--spring)}
+.rv.in{opacity:1;transform:none}
+[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3,[dir=rtl] .cell b{letter-spacing:0}
+[dir=rtl] .s{font-family:inherit;font-weight:800}
+[dir=rtl] .mono{letter-spacing:0;text-transform:none;font-size:13px;font-family:system-ui,"Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif}
+@media(min-width:860px){.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;column-gap:56px;align-items:start}.hero .txt{grid-column:1;grid-row:1}.hero .txt2{grid-column:1;grid-row:2;margin-top:0}.hero .figw{grid-column:2;grid-row:1/3;margin-top:46px}h1{font-size:clamp(56px,6.8vw,100px)}}
+
+/* v3 */
+.prog{position:fixed;top:54px;left:0;height:2px;width:100%;background:var(--teal);transform:scaleX(0);transform-origin:left;z-index:21;pointer-events:none}
+[dir=rtl] .prog{transform-origin:right}
+.nav{display:none;gap:22px}.nav a{color:var(--ink);text-decoration:none;position:relative;padding:4px 0}
+.nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--teal);transform:scaleX(0);transition:transform .5s var(--spring)}
+.nav a:hover::after,.nav a.on::after{transform:scaleX(1)}
+@media(min-width:860px){.nav{display:flex}}
+.mq{margin-top:56px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);overflow:hidden;white-space:nowrap;padding:12px 0;direction:ltr}
+.mq .tr{display:inline-block;animation:mq 38s linear infinite}
+.mq span{margin:0 18px}.mq span::before{content:"";display:inline-block;width:6px;height:6px;background:var(--teal);margin-inline-end:36px;vertical-align:middle}
+@keyframes mq{to{transform:translateX(-50%)}}
+[dir=rtl] .mq .tr{animation-direction:reverse}
+.viz{margin:2px 0 26px 50px;border:1px solid var(--ink);background:var(--paper2);background-image:radial-gradient(rgba(14,42,48,.18) 1px,transparent 1.2px);background-size:14px 14px;padding:16px;max-width:560px;position:relative}
+[dir=rtl] .viz{margin:2px 50px 26px 0}
+.viz .vl{display:flex;justify-content:space-between;margin-bottom:12px;gap:10px}
+.viz .vl.b{margin:12px 0 0}
+.row .body p{padding-bottom:16px}
+.wave{display:flex;align-items:center;gap:3px;height:64px}
+.wave i{flex:1;background:var(--ink);height:100%;transform:scaleY(.12);transform-origin:center;animation:wv 1.5s var(--ease) infinite;animation-delay:calc(var(--k)*-.11s)}
+.wave i:nth-child(3n){background:var(--teal)}
+@keyframes wv{0%,100%{transform:scaleY(.12)}30%{transform:scaleY(.9)}55%{transform:scaleY(.3)}75%{transform:scaleY(.65)}}
+.scr{position:relative;border:1px solid var(--ink);background:var(--paper);height:128px;overflow:hidden;padding:12px}
+.scr b{display:block;height:7px;background:rgba(14,42,48,.16);margin-bottom:9px}
+.scr .hl{position:absolute;left:14%;top:46%;width:56%;height:30px;border:1.5px solid var(--teal);background:rgba(15,107,107,.1);animation:hl 3.6s var(--spring) infinite}
+.scr .hl::after{content:attr(data-t);position:absolute;left:-1.5px;top:-20px;background:var(--teal);color:var(--paper);font:500 10px 'Geist',sans-serif;letter-spacing:.08em;padding:3px 7px;text-transform:uppercase}
+[dir=rtl] .scr .hl::after{left:auto;right:-1.5px;letter-spacing:0;text-transform:none}
+.scr .sc{position:absolute;left:0;right:0;height:2px;background:var(--teal);animation:sc 3.6s linear infinite;opacity:.7}
+@keyframes sc{0%{top:0}100%{top:100%}}
+@keyframes hl{0%,100%{transform:translate(0,0)}50%{transform:translate(18%,-26px) scale(.7,1)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font:500 11.5px 'Geist',monospace;border:1px solid var(--ink);padding:6px 9px;background:var(--paper);transition:background .25s,color .25s,transform .4s var(--spring)}
+.chips span:hover{background:var(--teal);color:var(--paper);transform:translateY(-2px)}
+.chips span.pl{border-style:dashed;color:var(--teal)}
+.lay{display:grid;gap:8px}
+.lay div{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px}
+.lay .bar{height:12px;border:1px solid var(--ink);background:var(--paper);position:relative}
+.lay .bar::after{content:"";position:absolute;inset:0;background:var(--teal);transform:scaleX(0);transform-origin:left;transition:transform 1.2s var(--spring);transition-delay:calc(var(--k)*110ms)}
+[dir=rtl] .lay .bar::after{transform-origin:right}
+.row.open .lay .bar::after{transform:scaleX(var(--w))}
+.tl{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:14px}
+.tl::before{content:"";position:absolute;left:0;right:0;top:20px;border-top:1.5px dashed var(--ink)}
+.tl div{position:relative;font:500 10.5px 'Geist',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding-top:20px}
+[dir=rtl] .tl div{letter-spacing:0;text-transform:none;font-size:12px}
+.tl div::before{content:"";position:absolute;top:-1px;left:0;width:13px;height:13px;background:var(--paper);border:1.5px solid var(--ink)}
+[dir=rtl] .tl div::before{left:auto;right:0}
+.tl div.k::before{background:var(--teal);border-color:var(--teal)}
+.tl div.r::before{transform:rotate(45deg);animation:spin 2.4s var(--spring) infinite}
+@keyframes spin{0%,60%{transform:rotate(45deg)}100%{transform:rotate(225deg)}}
+.appr{border:1px solid var(--ink);background:var(--paper);padding:14px}
+.appr .q{font-weight:700;font-size:17px;margin:6px 0 14px;letter-spacing:-.01em}
+.appr .bs{display:flex;gap:8px;flex-wrap:wrap}
+.appr button{white-space:nowrap;font:700 14px 'Bricolage Grotesque',sans-serif;padding:11px 16px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;transition:transform .45s var(--spring),background .25s,color .25s}
+.appr button.y{background:var(--teal);border-color:var(--teal);color:var(--paper)}
+.appr button:active{transform:scale(.94)}
+.appr .done{font:500 12px 'Geist',monospace;color:var(--teal);margin-top:12px;opacity:0;transform:translateY(6px);transition:opacity .4s,transform .6s var(--spring)}
+.appr.ok .done{opacity:1;transform:none}
+/* footer v3 */
+footer{margin-top:100px;border-top:1px solid var(--ink);padding:0;overflow:hidden}
+footer .cols{display:grid;gap:30px;padding:34px 0 40px}
+@media(min-width:760px){footer .cols{grid-template-columns:1.2fr 1fr 1fr}}
+footer .cols h4{font:500 11.5px 'Geist',monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin-bottom:12px;font-weight:500}
+[dir=rtl] footer .cols h4{letter-spacing:0;text-transform:none;font-size:13px}
+footer .cols a{display:block;color:var(--ink);font-weight:700;font-size:19px;text-decoration:none;padding:5px 0;border-bottom:1px solid var(--line);transition:color .25s,padding .5s var(--spring)}
+footer .cols a:hover{color:var(--teal);padding-inline-start:8px}
+footer .big{font-weight:800;font-size:clamp(90px,31vw,420px);line-height:.78;letter-spacing:-.06em;color:var(--ink);margin:6px 0 14px -.03em;white-space:nowrap;direction:ltr}
+footer .big span{color:var(--teal)}
+footer .end{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--ink);padding:14px 0 calc(24px + env(safe-area-inset-bottom))}
+footer .wrap{flex-direction:initial;gap:0;display:block}
+footer .ar{font-size:22px;font-weight:700;color:var(--teal);margin-bottom:8px}
+.top2{background:none;border:0;font:inherit;cursor:pointer;color:var(--ink)}
+.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
+[dir=rtl] .cell b{font-size:clamp(40px,11.5vw,84px);line-height:1.05;white-space:nowrap}
+
+/* v4 */
+.plate{margin-top:40px}
+.pl{position:relative;border:1px solid var(--ink);background:var(--ink);overflow:hidden;aspect-ratio:1000/622;touch-action:pan-y;cursor:crosshair}
+.pl img{position:absolute;inset:-6% 0;width:100%;height:112%;object-fit:cover;display:block;will-change:transform;user-select:none;-webkit-user-drag:none}
+.pl .c{-webkit-mask-image:radial-gradient(circle var(--r,0px) at var(--x,50%) var(--y,50%),#000 60%,transparent 100%);mask-image:radial-gradient(circle var(--r,0px) at var(--x,50%) var(--y,50%),#000 60%,transparent 100%);transition:none}
+.pl .hint{position:absolute;left:12px;bottom:10px;color:var(--paper);background:var(--ink);padding:5px 8px;z-index:2}
+[dir=rtl] .pl .hint{left:auto;right:12px}
+.pl .ret{position:absolute;width:54px;height:54px;border:1px dashed rgba(241,237,227,.8);border-radius:50%;left:var(--x,50%);top:var(--y,50%);transform:translate(-50%,-50%) scale(var(--s,0));transition:transform .5s var(--spring);pointer-events:none;z-index:2}
+.plate .cap{border-top:0;border:1px solid var(--ink);border-top:0}
+.plate .fig{background:none}
+.plate h2{margin-top:30px}
+/* contact */
+.crow{border-bottom:1px solid var(--line);position:relative}
+.crow>a{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:6px;padding:22px 0;color:var(--ink);text-decoration:none;transition:padding .6s var(--spring)}
+.crow .n{font:500 12px 'Geist',monospace;color:var(--teal);letter-spacing:.06em}
+.crow .lb{font-weight:700;font-size:clamp(25px,7vw,44px);letter-spacing:-.025em;line-height:1;display:block}
+.crow .lb small{display:block;font:500 12px 'Geist',monospace;letter-spacing:.08em;color:var(--mut);margin-top:8px;text-transform:none;direction:ltr;text-align:start}
+.crow .ar{width:30px;height:30px;border:1px solid var(--ink);display:grid;place-items:center;font-size:15px;transition:transform .5s var(--spring),background .25s,color .25s}
+[dir=rtl] .crow .ar{transform:scaleX(-1)}
+.crow>a:hover{padding-inline-start:14px}
+.crow>a:hover .ar{background:var(--teal);color:var(--paper);border-color:var(--teal);transform:translate(3px,-3px)}
+.qrt{position:absolute;inset-inline-end:46px;top:50%;width:150px;height:150px;background:#fff;border:1px solid var(--ink);padding:7px;transform:translateY(-50%) scale(.6) rotate(-5deg);opacity:0;pointer-events:none;transition:transform .55s var(--spring),opacity .25s;z-index:3;box-shadow:4px 4px 0 var(--ink)}
+.qrt img{width:100%;height:100%;display:block}
+@media(hover:hover){.crow:hover .qrt{opacity:1;transform:translateY(-50%) scale(1) rotate(0)}}
+.qb{display:none}
+@media(hover:none){.qb{position:absolute;inset-inline-end:42px;top:24px;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--ink);background:none;color:var(--ink);font:500 10px 'Geist',monospace;cursor:pointer;margin-inline-end:8px}
+.crow .go{display:flex;align-items:center}
+.qrt{position:static;display:none;opacity:1;transform:none;margin:0 0 22px 50px;width:170px;height:170px;inset:auto;pointer-events:auto}[dir=rtl] .qrt{margin:0 50px 22px 0}.crow.q .qrt{display:block;animation:qin .6s var(--spring)}}
+@keyframes qin{from{opacity:0;transform:translateY(-10px) scale(.9)}}
+.crow .go{display:flex;align-items:center}
+/* motion v4 */
+h2.rv{opacity:1;transform:none}
+h2 .ln{display:block;overflow:hidden;padding-bottom:.08em}
+h2 .ln>span{display:block;transform:translateY(105%);transition:transform 1.1s var(--spring)}
+h2.in .ln>span{transform:none}
+h2 .ln:nth-child(2)>span{transition-delay:.12s}
+.row .body .viz{opacity:0;transform:translateY(14px);transition:opacity .5s .15s,transform .9s .15s var(--spring)}
+.row.open .body .viz{opacity:1;transform:none}
+.mq:hover .tr{animation-play-state:paused}
+.cell{position:relative;overflow:hidden}
+.cell::before{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--teal);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--spring)}
+.cell:hover::before{transform:scaleX(1)}
+.btn.mag{will-change:transform}
+.tbl .cell b{display:inline-block;transition:transform .7s var(--spring)}
+.cell:hover b{transform:translateY(-4px)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}.wd>i{transform:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="logo">Jarvis<span>.</span></div><nav class="nav mono"><a href="#what">01</a><a href="#numbers">02</a><a href="#yours">03</a><a href="#builder">04</a><a href="#contact">05</a></nav><button class="lang" id="lang">العربية</button></div></header>
+<div class="prog" id="prog"></div>
+<main>
+<section class="hero" style="padding-top:26px">
+  <div class="wrap">
+    <div class="txt">
+      <div class="meta mono"><span data-i="m1">No. 01 / Specimen</span><span data-i="m2">Khobar</span></div>
+      <h1 id="h1"></h1>
+    </div>
+    <div class="figw">
+      <div class="fig"><i class="tick a"></i><i class="tick b"></i><i class="tick c"></i><i class="tick d"></i>
+        <div class="orbbox"><canvas id="orb" aria-label="Jarvis"></canvas></div>
+        <div class="cap mono"><span><span class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b id="st">Idle</b></span><span data-i="fig">Fig. 1 · tap to wake</span></div>
+      </div>
+    </div>
+    <div class="txt2">
+      <p class="lede" data-i="lede">Jarvis is a personal AI assistant that lives on your computer. Built by one student. Not a chatbot: it does things for you.</p>
+      <div class="cta"><a class="btn p" href="#what" data-i="cta1">Keep reading ↓</a><a class="btn" href="#builder" data-i="cta2">Who built it</a></div>
+    </div>
+  </div>
+</section>
+<div class="mq mono"><div class="tr" id="mq"></div></div>
+
+<section class="plate" id="plate"><div class="wrap">
+  <div class="sh mono"><span data-i="pt">Fig. 2 / The HUD</span><span>↻</span></div>
+  <div class="fig rv" style="margin-top:22px"><i class="tick a"></i><i class="tick b"></i><i class="tick c"></i><i class="tick d"></i>
+    <div class="pl" id="pl"><img src="img/hud-duo.jpg" alt="Jarvis HUD portrait" width="1000" height="622" loading="lazy"><img class="c" src="img/hud-color.jpg" alt="" width="1000" height="622" loading="lazy"><i class="ret" id="ret"></i><span class="hint mono" data-i="ph">Touch to reveal the real colors</span></div>
+    <div class="cap mono"><span data-i="pc">From the Jarvis HUD</span><span data-i="pd">Fig. 2 · its own art</span></div>
+  </div>
+</div></section>
+
+<section id="what"><div class="wrap">
+  <div class="sh mono"><span>01 / <span data-i="t1">What it is</span></span><span>6</span></div>
+  <h2 class="rv" data-i="h1b">Not rented. <span class="s">Built.</span></h2>
+  <p class="lead rv" data-i="l1">Talk to it, show it your screen, give it a goal, and it gets to work. It remembers you, and it keeps going on long jobs even after you close it.</p>
+  <div class="rows" id="r1">
+    <div class="row open"><button><span class="n">01</span><h3 data-i="c1h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c1p"></p><div class="viz"><div class="vl mono"><span data-i="v1a">Live voice</span><span data-i="v1b">Speak, interrupt, redirect</span></div><div class="wave"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i><i style="--k:17"></i><i style="--k:18"></i><i style="--k:19"></i><i style="--k:20"></i><i style="--k:21"></i><i style="--k:22"></i><i style="--k:23"></i><i style="--k:24"></i><i style="--k:25"></i><i style="--k:26"></i><i style="--k:27"></i><i style="--k:28"></i><i style="--k:29"></i></div></div></div></div></div>
+    <div class="row"><button><span class="n">02</span><h3 data-i="c2h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c2p"></p><div class="viz"><div class="vl mono"><span data-i="v2a">Screen</span><span data-i="v2b">Looking at it</span></div><div class="scr"><b style="width:70%"></b><b style="width:92%"></b><b style="width:55%"></b><b style="width:84%"></b><b style="width:40%"></b><b style="width:76%"></b><div class="hl" data-t="Error"></div><div class="sc"></div></div></div></div></div></div>
+    <div class="row"><button><span class="n">03</span><h3 data-i="c3h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c3p"></p><div class="viz"><div class="vl mono"><span data-i="v3a">Skills</span><span data-i="v3b">A few of the 13</span></div><div class="chips"><span>Code &amp; ship</span><span>Daily briefing</span><span>Deep research</span><span>Focus mode</span><span>GUI autopilot</span><span>Long-task operator</span><span>Meeting copilot</span><span>Safe file organizer</span><span>Second brain</span><span>System doctor</span><span>Topic learning</span><span>Workspace comms</span><span class="pl" data-i="v3c">+ yours</span></div></div></div></div></div>
+    <div class="row"><button><span class="n">04</span><h3 data-i="c4h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c4p"></p><div class="viz"><div class="vl mono"><span data-i="v4h">Memory</span><span data-i="v4g">5 layers</span></div><div class="lay"><div style="--k:0;--w:1.0"><span class="mono" data-i="v4a">Profile</span><span class="bar"></span></div><div style="--k:1;--w:0.86"><span class="mono" data-i="v4b">Preferences</span><span class="bar"></span></div><div style="--k:2;--w:0.72"><span class="mono" data-i="v4c">Projects</span><span class="bar"></span></div><div style="--k:3;--w:0.58"><span class="mono" data-i="v4d">Lessons</span><span class="bar"></span></div><div style="--k:4;--w:0.44"><span class="mono" data-i="v4e">Episodes</span><span class="bar"></span></div></div></div></div></div></div>
+    <div class="row"><button><span class="n">05</span><h3 data-i="c5h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c5p"></p><div class="viz"><div class="vl mono"><span data-i="v5a">One long job</span><span data-i="v5b">Survives a restart</span></div><div class="tl"><div class="k" data-i="v5c">Start</div><div data-i="v5d">Working</div><div class="r" data-i="v5e">Restart</div><div class="k" data-i="v5f">Verified</div></div></div></div></div></div>
+    <div class="row"><button><span class="n">06</span><h3 data-i="c6h"></h3><span class="pm"></span></button><div class="body"><div><p data-i="c6p"></p><div class="viz"><div class="vl mono"><span data-i="v6a">Approval</span><span data-i="v6b">Example</span></div><div class="appr" id="appr"><div class="mono" data-i="v6c">Jarvis wants to</div><div class="q" data-i="v6d">Move 24 files into folders</div><div class="bs"><button class="y" id="ay" data-i="v6e">Approve</button><button id="an" data-i="v6f">Not now</button></div><div class="done" data-i="v6g">Logged. Nothing happens without you.</div></div></div></div></div></div>
+  </div>
+</div></section>
+
+<section id="numbers"><div class="wrap">
+  <div class="sh mono"><span>02 / <span data-i="t2">By the numbers</span></span><span>4</span></div>
+  <h2 class="rv" data-i="h2">Serious software. <span class="s">Not a demo.</span></h2>
+  <div class="tbl">
+    <div class="cell rv"><b data-n="68" data-s="K+">68K+</b><span class="mono" data-i="n1">Lines of code</span></div>
+    <div class="cell rv"><b data-n="990" data-s="+">990+</b><span class="mono" data-i="n2">Automated tests</span></div>
+    <div class="cell rv"><b data-n="13" data-s="">13</b><span class="mono" data-i="n3">Built-in skills</span></div>
+    <div class="cell rv"><b data-n="5" data-s="">5</b><span class="mono" data-i="n4">Memory layers</span></div>
+  </div>
+  <p class="quote rv" data-i="nn">A skills marketplace has already asked to sell parts of it <em>as paid skills.</em></p>
+</div></section>
+
+<section class="band" id="yours"><div class="wrap">
+  <div class="sh mono"><span>03 / <span data-i="t3">Yours</span></span><span>3</span></div>
+  <h2 class="rv" data-i="h3">It works for you, <span class="s">on your machine.</span></h2>
+  <div class="rows" id="r2">
+    <div class="row open"><button><span class="n">01</span><h3 data-i="s1h">Local-first</h3><span class="pm"></span></button><div class="body"><div><p data-i="s1p">Memory, credential vault and action history stay on your computer.</p></div></div></div>
+    <div class="row"><button><span class="n">02</span><h3 data-i="s2h">You approve the big moves</h3><span class="pm"></span></button><div class="body"><div><p data-i="s2p">Sensitive actions ask first, and everything it does is logged.</p></div></div></div>
+    <div class="row"><button><span class="n">03</span><h3 data-i="s3h">Windows, macOS, Linux</h3><span class="pm"></span></button><div class="body"><div><p data-i="s3p">One assistant, any desktop.</p></div></div></div>
+  </div>
+</div></section>
+
+<section id="builder"><div class="wrap">
+  <div class="sh mono"><span>04 / <span data-i="t4">The builder</span></span><span>M</span></div>
+  <h2 class="rv" data-i="h4">Made by <span class="s">Muteb.</span></h2>
+  <p class="lead rv" data-i="bl">I build my own tools, because the best way to understand AI is to make one that actually does things. Jarvis is the one I use every day.</p>
+  <div class="facts rv">
+    <div><span class="mono" data-i="f1">Name</span><span>Muteb Alshahrani</span></div>
+    <div><span class="mono" data-i="f2">Handle</span><span>Dr.Abo3tab</span></div>
+    <div><span class="mono" data-i="f3">Work</span><span data-i="f3v">Bug bounty hunter, AI engineer, full-stack</span></div>
+    <div><span class="mono" data-i="f4">School</span><span data-i="f4v">Tuwaiq Academy, eleventh grade</span></div>
+  </div>
+  <div class="links">
+    <a class="btn p" href="https://muteb-portfolio.vercel.app" target="_blank" rel="noopener" data-i="bp">See my portfolio ↗</a>
+    <a class="btn" href="https://github.com/mafk21" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</div></section>
+<section id="contact"><div class="wrap">
+  <div class="sh mono"><span>05 / <span data-i="t5">Contact</span></span><span>@</span></div>
+  <h2 class="rv" data-i="h5">Say <span class="s">hello.</span></h2>
+  <p class="lead rv" data-i="l5">Questions about Jarvis, a project, or a bug you want found? Pick the way you like.</p>
+  <div class="rows" style="margin-top:34px">
+<div class="crow rv"><a href="mailto:mbm143105@gmail.com"><span class="n">01</span><span class="lb"><span data-i="lb01">Email</span><small>mbm143105@gmail.com</small></span><span class="go"><span class="ar">↗</span></span></a><button class="qb" type="button" aria-label="QR code">QR</button><span class="qrt"><img src="img/qr-mail.svg" alt="Email QR code" width="136" height="136"></span></div>
+<div class="crow rv"><a href="https://github.com/mafk21" target="_blank" rel="noopener"><span class="n">02</span><span class="lb">GitHub<small>@mafk21</small></span><span class="go"><span class="ar">↗</span></span></a><button class="qb" type="button" aria-label="QR code">QR</button><span class="qrt"><img src="img/qr-gh.svg" alt="GitHub QR code" width="136" height="136"></span></div>
+<div class="crow rv"><a href="https://www.instagram.com/dr.abo3tab/" target="_blank" rel="noopener"><span class="n">03</span><span class="lb">Instagram<small>@dr.abo3tab</small></span><span class="go"><span class="ar">↗</span></span></a><button class="qb" type="button" aria-label="QR code">QR</button><span class="qrt"><img src="img/qr-insta.svg" alt="Instagram QR code" width="136" height="136"></span></div>
+<div class="crow rv"><a href="https://www.snapchat.com/add/dr.abo3tab" target="_blank" rel="noopener"><span class="n">04</span><span class="lb">Snapchat<small>@dr.abo3tab</small></span><span class="go"><span class="ar">↗</span></span></a><button class="qb" type="button" aria-label="QR code">QR</button><span class="qrt"><img src="img/qr-snap.svg" alt="Snapchat QR code" width="136" height="136"></span></div>
+<div class="crow rv"><a href="https://muteb-portfolio.vercel.app" target="_blank" rel="noopener"><span class="n">05</span><span class="lb"><span data-i="lb05">Portfolio</span><small>muteb-portfolio.vercel.app</small></span><span class="go"><span class="ar">↗</span></span></a></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <div class="cols rv"><div><div class="ar">مساعد ذكاء اصطناعي شخصي</div><div class="mono" data-i="ev">A personal AI that works for you · Alkhobar, Saudi Arabia</div></div>
+  <div><h4 data-i="fc">Contact</h4><a href="mailto:mbm143105@gmail.com" style="direction:ltr;text-align:start">mbm143105@gmail.com</a></div>
+  <div><h4 data-i="fe">Elsewhere</h4><a href="https://muteb-portfolio.vercel.app" target="_blank" rel="noopener" data-i="fp">Portfolio ↗</a><a href="https://github.com/mafk21" target="_blank" rel="noopener">GitHub ↗</a></div></div>
+  <div class="big" aria-hidden="true">Jarvis<span>.</span></div>
+  <div class="end mono"><span data-i="fb">Built by Muteb Alshahrani · Dr.Abo3tab</span><button class="top2 mono" data-i="ft">Back to top ↑</button></div>
+</div></footer>
+
+<script>
+const T={
+en:{m1:'No. 01 / Specimen',m2:'Khobar',h:['A personal AI','that |sees,|','|speaks,|','and |remembers.|'],lede:'Jarvis is a personal AI assistant that lives on your computer. Built by one student. Not a chatbot: it does things for you.',cta1:'Keep reading ↓',cta2:'Who built it',fig:'Fig. 1 · tap to wake',t1:'What it is',h1b:'Not rented. <span class="s">Built.</span>',l1:'Talk to it, show it your screen, give it a goal, and it gets to work. It remembers you, and it keeps going on long jobs even after you close it.',c1h:'It talks like a person',c2h:'It sees your screen',c3h:'13 skills',c4h:'5-layer memory',c5h:'Long-term tasks',c6h:'It controls your computer',t2:'By the numbers',h2:'Serious software. <span class="s">Not a demo.</span>',n1:'Lines of code',n2:'Automated tests',n3:'Built-in skills',n4:'Memory layers',nn:'A skills marketplace has already asked to sell parts of it <em>as paid skills.</em>',t3:'Yours',h3:'It works for you, <span class="s">on your machine.</span>',s1h:'Local-first',s1p:'Memory, credential vault and action history stay on your computer.',s2h:'You approve the big moves',s2p:'Sensitive actions ask first, and everything it does is logged.',s3h:'Windows, macOS, Linux',s3p:'One assistant, any desktop.',t4:'The builder',h4:'Made by <span class="s">Muteb.</span>',bl:'I build my own tools, because the best way to understand AI is to make one that actually does things. Jarvis is the one I use every day.',f1:'Name',f2:'Handle',f3:'Work',f3v:'Bug bounty hunter, AI engineer, full-stack',f4:'School',f4v:'Tuwaiq Academy, eleventh grade',bp:'See my portfolio ↗',ev:'A personal AI that works for you · Alkhobar, Saudi Arabia',mq:'Voice · Screen vision · 13 skills · 5-layer memory · Long-term tasks · Computer control · Local-first',fc:'Contact',fe:'Elsewhere',fp:'Portfolio ↗',fb:'Built by Muteb Alshahrani · Dr.Abo3tab',ft:'Back to top ↑',v1a:'Live voice',v1b:'Speak, interrupt, redirect',v2a:'Screen',v2b:'Looking at it',v3b:'A few of the 13',v3c:'+ yours',v4h:'Memory',v4g:'5 layers',v4a:'Profile',v4b:'Preferences',v4c:'Projects',v4d:'Lessons',v4e:'Episodes',v5a:'One long job',v5b:'Survives a restart',v5c:'Start',v5d:'Working',v5e:'Restart',v5f:'Verified',v6a:'Approval',v6b:'Example',v6c:'Jarvis wants to',v6d:'Move 24 files into folders',v6e:'Approve',v6f:'Not now',v6g:'Logged. Nothing happens without you.',v3a:'Skills',
+c1p:'Real-time voice conversation. Speak, change your mind, ask a follow-up. It answers out loud and keeps the thread, so it feels like talking to someone, not typing into a box.',c2p:'Point it at a chart, a page or an error and ask what it means. It reads what is on your screen, so you do not have to copy, paste or explain.',c3p:'Research with sources, daily briefings, focus mode, system diagnostics, meeting help, file organizing and more. Each skill is a small, readable module, and you can add your own.',c4p:'Profile, preferences, projects, lessons and episodes. It recalls what matters, when it matters, instead of starting from zero every time.',c5p:'Long jobs are tracked, survive restarts, and only count as done when the result has been checked.',c6p:'Opens apps, works with files, browses the web and runs commands. Sensitive actions ask for your approval first, and every action is logged.',pt:'Fig. 2 / The HUD',ph:'Touch to reveal the real colors',pc:'From the Jarvis HUD',pd:'Fig. 2 · its own art',t5:'Contact',h5:'Say <span class="s">hello.</span>',l5:'Questions about Jarvis, a project, or a bug you want found? Pick the way you like.',lb01:'Email',lb05:'Portfolio',st:['Idle','Listening','Thinking','Speaking']},
+ar:{m1:'رقم 01 / عيّنة',m2:'الخبر',h:['مساعد ذكاء','اصطناعي |يرى|','|ويتكلم|','و|يتذكر.|'],lede:'جارفس مساعد ذكاء اصطناعي شخصي يعيش على جهازك. بناه طالب واحد. ليس شات بوت: ينفّذ المهام لأجلك.',cta1:'اكتشف أكثر ↓',cta2:'من صنعه',fig:'شكل 1 · المس لإيقاظه',t1:'ما هو',h1b:'مو مستأجر. <span class="s">مبني.</span>',l1:'تكلّم معه، أره شاشتك، أعطه هدفاً وسيبدأ العمل. يتذكرك، ويكمل المهام الطويلة حتى بعد إغلاقه.',c1h:'يتكلم مثل الإنسان',c2h:'يرى شاشتك',c3h:'13 مهارة',c4h:'ذاكرة من 5 طبقات',c5h:'مهام طويلة المدى',c6h:'يتحكم بجهازك',t2:'بالأرقام',h2:'برنامج جاد. <span class="s">مو مجرد عرض.</span>',n1:'سطر برمجي',n2:'اختبار آلي',n3:'مهارة مدمجة',n4:'طبقات ذاكرة',nn:'سوق مهارات طلب بالفعل بيع أجزاء منه <em>كمهارات مدفوعة.</em>',t3:'لك',h3:'يعمل لأجلك، <span class="s">على جهازك.</span>',s1h:'محلي أولاً',s1p:'الذاكرة وخزنة بيانات الدخول وسجل الأفعال تبقى على جهازك.',s2h:'أنت توافق على الخطوات الكبيرة',s2p:'الأفعال الحساسة تطلب إذنك أولاً، وكل ما يفعله يُسجَّل.',s3h:'ويندوز وماك ولينكس',s3p:'مساعد واحد لأي جهاز.',t4:'المطوّر',h4:'من صنع <span class="s">متعب.</span>',bl:'أبني أدواتي بنفسي، لأن أفضل طريقة لفهم الذكاء الاصطناعي أن تصنع واحداً ينجز أشياء فعلاً. جارفس هو الذي أستخدمه كل يوم.',f1:'الاسم',f2:'المعرّف',f3:'العمل',f3v:'صائد ثغرات، مهندس ذكاء اصطناعي، Full-stack',f4:'الدراسة',f4v:'أكاديمية طويق، الصف الحادي عشر',bp:'شاهد معرض أعمالي ↗',ev:'مساعد ذكاء اصطناعي يعمل لأجلك · الخبر، السعودية',mq:'صوت · رؤية الشاشة · 13 مهارة · ذاكرة 5 طبقات · مهام طويلة · تحكم بالجهاز · محلي أولاً',fc:'تواصل',fe:'روابط',fp:'معرض الأعمال ↗',fb:'من تطوير متعب الشهراني · Dr.Abo3tab',ft:'إلى الأعلى ↑',v1a:'صوت مباشر',v1b:'تكلّم، قاطع، غيّر الاتجاه',v2a:'الشاشة',v2b:'يشاهدها',v3b:'بعض من 13',v3c:'+ مهاراتك',v4h:'الذاكرة',v4g:'5 طبقات',v4a:'الملف الشخصي',v4b:'التفضيلات',v4c:'المشاريع',v4d:'الدروس',v4e:'الأحداث',v5a:'مهمة طويلة',v5b:'تنجو من إعادة التشغيل',v5c:'بداية',v5d:'قيد العمل',v5e:'إعادة تشغيل',v5f:'تم التحقق',v6a:'موافقة',v6b:'مثال',v6c:'جارفس يريد أن',v6d:'ينقل 24 ملفاً إلى مجلدات',v6e:'موافق',v6f:'ليس الآن',v6g:'تم التسجيل. لا شيء يحدث بدونك.',v3a:'المهارات',
+c1p:'محادثة صوتية فورية. تكلّم وغيّر رأيك واسأل سؤالاً إضافياً. يجيب بصوته ويحافظ على سياق الحديث، فتشعر أنك تكلم شخصاً لا تكتب في مربع.',c2p:'وجّهه إلى رسم بياني أو صفحة أو خطأ واسأله ماذا يعني. يقرأ ما على شاشتك، فلا تحتاج إلى النسخ واللصق أو الشرح.',c3p:'بحث مع المصادر، ملخص يومي، وضع التركيز، فحص النظام، مساعدة الاجتماعات، تنظيم الملفات وغيرها. كل مهارة وحدة صغيرة مقروءة، وتقدر تضيف مهاراتك.',c4p:'الملف الشخصي والتفضيلات والمشاريع والدروس والأحداث. يتذكر المهم في وقته بدل أن يبدأ من الصفر كل مرة.',c5p:'المهام الطويلة تُتابَع وتنجو من إعادة التشغيل، ولا تُعدّ منتهية إلا بعد التحقق من النتيجة.',c6p:'يفتح التطبيقات ويتعامل مع الملفات ويتصفح الويب وينفّذ الأوامر. الأفعال الحساسة تطلب موافقتك أولاً، وكل فعل يُسجَّل.',pt:'شكل 2 / واجهة جارفس',ph:'المس لتظهر الألوان الحقيقية',pc:'من واجهة جارفس',pd:'شكل 2 · فنّه الخاص',t5:'تواصل',h5:'قل <span class="s">مرحباً.</span>',l5:'أسئلة عن جارفس أو مشروع أو ثغرة تريد اكتشافها؟ اختر الطريقة التي تناسبك.',lb01:'البريد',lb05:'معرض الأعمال',st:['خامل','يستمع','يفكّر','يتحدث']}
+};
+let L=(navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en',stI=0;const stEl=document.getElementById('st');
+function hero(){const el=document.getElementById('h1');el.innerHTML='';let i=0;
+ T[L].h.forEach(line=>{const ln=document.createElement('div');line.split('|').forEach((part,k)=>{const sp=k%2===1;part.split(' ').filter(Boolean).forEach(w=>{const s=document.createElement('span');s.className='wd';const b=document.createElement('i');b.style.setProperty('--i',i++);b.textContent=w;if(sp)b.className='s';s.appendChild(b);ln.appendChild(s);ln.appendChild(document.createTextNode(' '))})});el.appendChild(ln)});
+ document.body.classList.remove('ready');requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>document.body.classList.add('ready'),60)))}
+function num(e){const n=e.dataset.n,s=e.dataset.s;const v=L==='ar'?n:n;return v+(s==='K+'?(L==='ar'?' ألف+':'K+'):s)}
+function setLang(l){L=l;const d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.innerHTML=v});
+ document.getElementById('lang').textContent=l==='ar'?'English':'العربية';
+ document.querySelectorAll('[data-n]').forEach(e=>{if(e.dataset.done)e.textContent=num(e)});stEl.textContent=d.st[stI];document.getElementById('mq').innerHTML=('<span>'+d.mq.split(' · ').join('</span><span>')+'</span>').repeat(2);hero();h2s()}
+document.getElementById('lang').onclick=()=>setLang(L==='ar'?'en':'ar');
+// accordions
+document.querySelectorAll('.rows').forEach(g=>g.querySelectorAll('.row').forEach(r=>r.querySelector('button').onclick=()=>{const o=r.classList.contains('open');g.querySelectorAll('.row').forEach(x=>x.classList.remove('open'));if(!o)r.classList.add('open')}));
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(x=>{if(!x.isIntersecting)return;const e=x.target;io.unobserve(e);e.classList.add('in');
+ const b=e.querySelector&&e.querySelector('[data-n]');if(b&&!b.dataset.done){b.dataset.done=1;const n=+b.dataset.n,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/1300),v=Math.round(n*(1-Math.pow(1-p,3)));
+ b.textContent=p>=1?num(b):(L==='ar'?v:v);if(p<1)requestAnimationFrame(f)})(t0)}}),{threshold:.15});
+document.querySelectorAll('.rv,.row').forEach((e,i)=>{if(e.classList.contains('row'))e.style.transitionDelay='';io.observe(e)});
+// orb specimen
+const cv=document.getElementById('orb'),cx=cv.getContext('2d'),dotsEl=[...document.querySelectorAll('#dots i')];let W=0,H=0,dpr=1;
+function size(){dpr=Math.min(2,devicePixelRatio||1);const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener('resize',size);size();
+const N=matchMedia('(max-width:700px)').matches?900:1300,P=[];
+for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.399963;P.push({x:Math.cos(a)*r,y,z:Math.sin(a)*r,t:Math.random()<.22,s:Math.random()*6.28})}
+let rip=[];let ry=0,rx=.4,vy=.004,vx=0,drag=false,lx=0,ly=0,mode=0,energy=0,moved=0;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function setMode(m){mode=m;stI=m;stEl.textContent=T[L].st[m];dotsEl.forEach((d,i)=>d.classList.toggle('on',i<=[1,3,5,7][m]))}setMode(0);
+cv.addEventListener('pointerdown',e=>{drag=true;moved=0;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;moved+=Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly);vy=(e.clientX-lx)*.0016;vx=(e.clientY-ly)*.0016;ry+=(e.clientX-lx)*.006;rx+=(e.clientY-ly)*.006;lx=e.clientX;ly=e.clientY});
+cv.addEventListener('pointerup',()=>{drag=false;if(moved<6){setMode((mode+1)%4);energy=1;rip.push(performance.now())}});cv.addEventListener('pointercancel',()=>drag=false);
+function frame(t){const s=t/1000;
+ if(!drag){vy+=(.004-vy)*.02;vx*=.95;ry+=vy;rx+=vx;rx+=(.4-rx)*.01}
+ const amp=[.018,.05,.04,.1][mode];energy*=.95;
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+ const R=Math.min(W,H)*.36,cr=Math.cos(rx),sr=Math.sin(rx),c2=Math.cos(ry),s2=Math.sin(ry),cxm=W/2,cym=H/2;
+ // measurement rings
+ cx.strokeStyle='rgba(14,42,48,.35)';cx.lineWidth=1;cx.setLineDash([2,4]);cx.beginPath();cx.ellipse(cxm,cym,R*1.28,R*1.28*.34,-.35,0,6.283);cx.stroke();cx.setLineDash([]);
+ cx.beginPath();cx.moveTo(cxm-R*1.5,cym);cx.lineTo(cxm-R*1.38,cym);cx.moveTo(cxm+R*1.38,cym);cx.lineTo(cxm+R*1.5,cym);cx.moveTo(cxm,cym-R*1.3);cx.lineTo(cxm,cym-R*1.2);cx.moveTo(cxm,cym+R*1.2);cx.lineTo(cxm,cym+R*1.3);cx.stroke();
+ const nowt=performance.now();rip=rip.filter(t=>nowt-t<1400);for(const t of rip){const a=(nowt-t)/1400,e=1-Math.pow(1-a,3);cx.strokeStyle='rgba(15,107,107,'+(1-a)*.8+')';cx.lineWidth=1.5;cx.setLineDash([3,5]);cx.beginPath();cx.arc(cxm,cym,R*(.6+e*1.1),0,6.283);cx.stroke();cx.setLineDash([])}
+ const pr=[];
+ for(const p of P){const wave=Math.sin(p.y*5+s*(mode===3?7:mode===2?4:1.5)+p.s*.3)*amp+Math.sin(p.s+s*2)*amp*.4,k=1+wave+energy*.05*Math.sin(s*9+p.s);
+  let x=p.x*k,y=p.y*k,z=p.z*k;const x1=x*c2+z*s2,z1=-x*s2+z*c2,y1=y*cr-z1*sr,z2=y*sr+z1*cr,f=2.6/(2.6-z2);pr.push([cxm+x1*R*f,cym+y1*R*f,z2,p.t,f])}
+ pr.sort((a,b)=>a[2]-b[2]);
+ for(const q of pr){const d=(q[2]+1)/2,a=.18+d*.82,sz=(.45+d*1.35)*q[4]*(mode===3?1.12:1);
+  cx.fillStyle=q[3]?'rgba(15,107,107,'+a+')':'rgba(14,42,48,'+a*.9+')';cx.beginPath();cx.arc(q[0],q[1],sz,0,6.283);cx.fill()}
+ if(!reduce)requestAnimationFrame(frame)}
+requestAnimationFrame(frame);if(reduce)setInterval(()=>frame(performance.now()),120);
+setInterval(()=>{if(!drag)setMode((mode+1)%4)},3800);
+
+// counters: static final values by default; reset to 0 only if below the fold, with a safety net
+document.querySelectorAll('[data-n]').forEach(e=>{if(e.getBoundingClientRect().top>innerHeight)e.textContent='0'});
+setTimeout(()=>document.querySelectorAll('[data-n]').forEach(e=>{if(!e.dataset.done){e.dataset.done=1;e.textContent=num(e)}}),9000);
+// progress + nav
+const prog=document.getElementById('prog'),navA=[...document.querySelectorAll('.nav a')];
+addEventListener('scroll',()=>{const h=document.documentElement;prog.style.transform='scaleX('+Math.min(1,scrollY/(h.scrollHeight-innerHeight||1))+')';let cur=null;navA.forEach(a=>{const e=document.querySelector(a.getAttribute('href'));if(e&&e.getBoundingClientRect().top<innerHeight*.4)cur=a});navA.forEach(a=>a.classList.toggle('on',a===cur))},{passive:true});
+// approval demo
+const ap=document.getElementById('appr');document.getElementById('ay').onclick=()=>ap.classList.add('ok');document.getElementById('an').onclick=()=>ap.classList.remove('ok');
+// stagger
+document.querySelectorAll('.rows').forEach(g=>g.querySelectorAll('.row').forEach((r,i)=>r.style.setProperty('--d',i)));
+document.querySelectorAll('h2').forEach(h=>{h.classList.add('rv')});
+
+function h2s(){document.querySelectorAll('h2').forEach(h=>{if(h.dataset.w!==L+h.innerHTML.length){}
+ const html=h.innerHTML.replace(/<span class="ln"><span>|<\/span><\/span>/g,'');h.innerHTML='<span class="ln"><span>'+html+'</span></span>'})}
+// plate reveal + parallax
+(function(){const pl=document.getElementById('pl');if(!pl)return;const c=pl.querySelector('.c'),im=pl.querySelector('img'),ret=document.getElementById('ret');let R=0,tr=0;
+ function set(e){const r=pl.getBoundingClientRect();pl.style.setProperty('--x',(e.clientX-r.left)+'px');pl.style.setProperty('--y',(e.clientY-r.top)+'px');ret.style.setProperty('--x',(e.clientX-r.left)+'px');ret.style.setProperty('--y',(e.clientY-r.top)+'px')}
+ function on(e){set(e);tr=Math.min(pl.clientWidth,pl.clientHeight*1.4)*.42;ret.style.setProperty('--s',1)}
+ function off(){tr=0;ret.style.setProperty('--s',0)}
+ pl.addEventListener('pointerenter',on);pl.addEventListener('pointermove',e=>{set(e);if(!tr)on(e)});pl.addEventListener('pointerleave',off);pl.addEventListener('pointerdown',on);pl.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')setTimeout(off,900)});
+ (function f(){R+=(tr-R)*.14;pl.style.setProperty('--r',R.toFixed(1)+'px');
+  const b=pl.getBoundingClientRect(),k=(b.top+b.height/2-innerHeight/2)/innerHeight;pl.querySelectorAll('img').forEach(i=>i.style.transform='translateY('+(k*-26).toFixed(1)+'px)');requestAnimationFrame(f)})();
+})();
+document.querySelectorAll('.qb').forEach(b=>b.addEventListener('click',()=>b.parentNode.classList.toggle('q')));
+document.querySelector('.top2').addEventListener('click',()=>window.scrollTo({top:0}));
+// magnetic buttons (fine pointers)
+if(matchMedia('(hover:hover)').matches)document.querySelectorAll('.btn').forEach(b=>{b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.transform='translate('+((e.clientX-r.left-r.width/2)*.12).toFixed(1)+'px,'+((e.clientY-r.top-r.height/2)*.2).toFixed(1)+'px)'});b.addEventListener('pointerleave',()=>b.style.transform='')});
+cv.addEventListener('pointerenter',()=>{energy=.7});
+setLang(L);
+</script>
+</body>
+</html>
