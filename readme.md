@@ -55,6 +55,50 @@ Before installing JARVIS, make sure you have:
 
 You do **not** need Microsoft Visual C++ Build Tools when using the supported Python 3.12 installation.
 
+## Quick Start
+
+Run these steps in order.
+
+**1. Get the code** (needs [Git](https://git-scm.com/downloads))
+
+```bash
+git clone https://github.com/mafk21/jarvis.git
+cd jarvis
+```
+
+**2. Install Python 3.12** (3.13 and newer are not supported)
+
+```powershell
+# Windows (PowerShell)
+winget install -e --id Python.Python.3.12
+```
+
+```bash
+# macOS (Homebrew)
+brew install python@3.12
+
+# Ubuntu / Debian
+sudo apt install python3.12 python3.12-venv
+```
+
+Windows: close and reopen PowerShell after installing.
+
+**3. Set up and run**
+
+```powershell
+# Windows (PowerShell)
+py -3.12 setup.py
+py -3.12 main.py
+```
+
+```bash
+# macOS or Linux
+python3.12 setup.py
+python3.12 main.py
+```
+
+More detail, launchers and optional packages are below.
+
 ## Install
 
 ### Windows (PowerShell)
