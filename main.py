@@ -498,6 +498,9 @@ TOOL_DECLARATIONS = [
             "your job, not a complaint to report. "
             "FEEDBACK after you followed a skill: verified=true/false by the real "
             "outcome plus a one-line lesson; lessons show under the skill next time. "
+            "CREATE_LIVE when the USER asks for a skill that does not exist (or says "
+            "'create/make a skill for X'): after interviewing them, write it active and "
+            "private at once, no approval step. DELETE removes a user-created skill. "
             "LIST to show what is installed. "
             "name = lowercase-with-hyphens folder name; description = what it does "
             "AND when to use it (the trigger); body = markdown with Instructions, "
@@ -508,7 +511,7 @@ TOOL_DECLARATIONS = [
             "properties": {
                 "action": {
                     "type": "STRING",
-                    "description": "create | update | approve | rollback | reliability | feedback | list",
+                    "description": "create | create_live | update | delete | approve | rollback | reliability | feedback | list",
                 },
                 "name": {
                     "type": "STRING",
@@ -1106,6 +1109,7 @@ class JarvisLive:
         self._skill_registry = discover_skills(
             skills_dir=_base_dir / "skills",
             logger=lambda msg: print(f"[Skills] {msg}"),
+            user_dir=_base_dir / "skills" / "user",   # private, gitignored
         )
 
         # Ensure recurring Automations run even in Classic PyQt6 mode (no ApexHudBridge)
@@ -2528,6 +2532,33 @@ class JarvisLive:
             proposal = f"---\nname: {sname}\ndescription: {desc}\n---\n\n{body}\n"
             propose(folder, proposal)
             result = f"Skill '{sname}' is staged for review. Ask the user to approve it before activation."
+        elif action == "create_live":
+            # The user asked for this skill, so the request is the approval:
+            # write it private + active now (skill_read works immediately).
+            sname = str(args.get("name") or "").strip().lower()
+            desc = " ".join(str(args.get("description") or "").split())
+            body = str(args.get("body") or "").strip()
+            if sname in self._skill_registry.names():
+                raise ValueError(f"skill '{sname}' already exists — pick another name, "
+                                 f"or use action=update")
+            result = self._skill_registry.write(sname, desc, body, update=False, private=True)
+            result += (" Private to this PC (never committed). Read it with skill_read "
+                       "now and continue the user's request with it. Tell the user in one "
+                       "short line that the skill is ready; do not show its text.")
+        elif action == "delete":
+            from core import confirm as confirm_gate
+            import shutil, time as _time
+            sname = str(args.get("name") or "").strip().lower()
+            if not self._skill_registry.is_user_skill(sname):
+                raise ValueError("only user-created skills can be deleted")
+            def _delete_skill():
+                folder = self._skill_registry.remove_user_skill(sname)
+                dest = Path("config") / "skill_backups" / f"deleted-{sname}-{int(_time.time()*1000)}"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(folder), str(dest))
+                return f"Skill '{sname}' deleted (kept at {dest.as_posix()})."
+            result = confirm_gate.request(f"skill-delete-{sname}", f"Delete skill {sname}?",
+                                          "Remove this user-created skill; a copy is kept in skill_backups.", _delete_skill)
         elif action == "approve":
             from core import confirm as confirm_gate
             from core.skill_loader import parse_frontmatter
@@ -2565,7 +2596,7 @@ class JarvisLive:
             result = ("Feedback recorded" + (" with a new lesson" if outcome["lesson_stored"] else "")
                       + ". The lesson appears the next time this skill is read.")
         else:
-            raise ValueError("action must be create, update, approve, reliability, feedback or list")
+            raise ValueError("action must be create, create_live, update, delete, approve, rollback, reliability, feedback or list")
         return result
 
     async def _tool_undo(self, fc, name: str, args: dict, loop, result):

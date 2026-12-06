@@ -136,10 +136,33 @@ def _unquote(v: str) -> str:
 
 class SkillRegistry:
     def __init__(self, skills: dict[str, "SkillRecord"], all_records: list,
-                 base_dir: Optional[Path] = None):
+                 base_dir: Optional[Path] = None,
+                 user_dir: Optional[Path] = None):
         self._skills = skills          # name -> record, VALID entries only
         self._all = all_records
         self._dir = base_dir or Path("skills")
+        # Private, gitignored home for skills the user asked Jarvis to create.
+        self._user_dir = user_dir
+
+    def is_user_skill(self, name: str) -> bool:
+        rec = self._skills.get(str(name or "").strip().lower())
+        if not rec or self._user_dir is None:
+            return False
+        try:
+            return Path(rec.path).resolve().parent == Path(self._user_dir).resolve()
+        except Exception:
+            return False
+
+    def remove_user_skill(self, name: str) -> Path:
+        """Unregister a private skill and return its folder (caller moves it)."""
+        key = str(name or "").strip().lower()
+        if not self.is_user_skill(key):
+            raise ValueError(f"'{key}' is not a user-created skill; "
+                             f"the shipped defaults cannot be deleted")
+        rec = self._skills.pop(key)
+        if rec in self._all:
+            self._all.remove(rec)
+        return Path(rec.path)
 
     def __len__(self) -> int:
         return len(self._skills)
@@ -213,7 +236,8 @@ class SkillRegistry:
             raise ValueError("invalid skill name")
         return self._dir / key
 
-    def write(self, name, description, body, update: bool = False) -> str:
+    def write(self, name, description, body, update: bool = False,
+              private: bool = False) -> str:
         """Create or replace a SKILL.md — the agent's self-authoring path.
 
         Validates against the *same* spec as discovery, so anything the model
@@ -241,9 +265,16 @@ class SkillRegistry:
         if not text:
             raise ValueError("body is required — the step-by-step instructions, "
                              "pitfalls and verification the next run follows")
-        folder = self._dir / key
-        md = folder / "SKILL.md"
         registered = key in self._skills
+        if private and not registered and self._user_dir is None:
+            raise ValueError("no private skills folder is configured")
+        if registered:
+            folder = Path(self._skills[key].path)
+        elif private:
+            folder = Path(self._user_dir) / key
+        else:
+            folder = self._dir / key
+        md = folder / "SKILL.md"
         if registered and not update:
             raise ValueError(f"skill '{key}' already exists — call "
                              f"skill_manage action=update to change it")
@@ -328,7 +359,8 @@ def _read_capped(path: Path, what: str) -> str:
 # ── discovery ───────────────────────────────────────────────────────────────
 
 def discover_skills(skills_dir: Path,
-                    logger: Callable[[str], None] = print) -> SkillRegistry:
+                    logger: Callable[[str], None] = print,
+                    user_dir: Optional[Path] = None) -> SkillRegistry:
     """Scan skills_dir for folders containing SKILL.md.
 
     Folders starting with '_' (the template) and files are skipped silently —
@@ -348,6 +380,17 @@ def discover_skills(skills_dir: Path,
     except Exception as e:
         logger(f"Skill discovery failed: {e}")
         return SkillRegistry(valid, all_records)
+
+    if user_dir is not None:
+        try:
+            user_dir.mkdir(parents=True, exist_ok=True)
+            folders += sorted((p for p in user_dir.iterdir() if p.is_dir()),
+                              key=lambda p: p.name)
+        except Exception as e:
+            logger(f"User skill discovery failed: {e}")
+        # the private folder lives inside skills/ — never scan it as a skill
+        folders = [f for f in folders
+                   if not (f.resolve() == Path(user_dir).resolve())]
 
     for folder in folders:
         if folder.name.startswith("_"):
@@ -392,4 +435,5 @@ def discover_skills(skills_dir: Path,
         all_records.append(rec)
 
     logger(f"Skill discovery complete: {len(valid)} active.")
-    return SkillRegistry(valid, all_records, base_dir=skills_dir)
+    return SkillRegistry(valid, all_records, base_dir=skills_dir,
+                         user_dir=user_dir)

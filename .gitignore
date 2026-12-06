@@ -143,3 +143,6 @@ memory/generated_videos/
 
 # runtime audit log (written by the app, never committed)
 config/action_audit.jsonl
+
+# Skills the user asked Jarvis to create: private to their machine.
+skills/user/
