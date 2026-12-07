@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from core.apex_bridge import ApexHudBridge
+from source_text import read_source
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -114,7 +115,7 @@ def test_native_background_dock_bottom_right_expand_type_and_collapse():
 
 
 def test_desktop_ui_and_dock_wiring_preserve_live_voice():
-    ui_src = (REPO_ROOT / "ui.py").read_text(encoding="utf-8")
+    ui_src = read_source(REPO_ROOT / "ui.py")
     dock_src = (REPO_ROOT / "core" / "background_dock.py").read_text(encoding="utf-8")
 
     assert "def enter_background_mode(self)" in ui_src

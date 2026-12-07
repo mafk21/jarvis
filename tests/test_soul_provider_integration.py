@@ -9,6 +9,7 @@ import pytest
 from core.soul import COMPANIONS_IMPORT_ID, SoulService, SoulStore
 from core.soul import service as soul_service
 from memory import config_manager as cfg
+from source_text import read_source
 
 NOW = "2026-10-27T12:00:00+03:00"
 
@@ -172,7 +173,7 @@ def test_openai_live_rest_and_local_adapters_preserve_canonical_system_context(m
 
 
 def test_main_and_telegram_source_use_canonical_context_with_legacy_fallback() -> None:
-    main_source = Path("main.py").read_text(encoding="utf-8")
+    main_source = read_source(Path("main.py"))
     telegram_source = Path("core/telegram_bot.py").read_text(encoding="utf-8")
     assert "soul_ctx if soul_ctx else identity_ctx" in main_source
     assert 'system_prompt = soul_ctx + "\\n\\n" + system_prompt' in main_source

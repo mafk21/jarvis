@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from core.soul.service import reconcile_legacy_prompt
+from source_text import read_source
 
 
 PROMPT = Path("core/prompt.txt").read_text(encoding="utf-8")
@@ -35,6 +36,6 @@ def test_reconciliation_rejects_malformed_or_nested_markers():
 
 
 def test_main_reconciles_both_live_and_offline_base_prompts():
-    source = Path("main.py").read_text(encoding="utf-8")
+    source = read_source(Path("main.py"))
     assert source.count("reconcile_legacy_prompt(system_prompt, soul_ctx)") == 1
     assert source.count("reconcile_legacy_prompt(sys_prompt, soul_ctx)") == 1

@@ -6,6 +6,7 @@ No microphone, no network. We check:
   - main.py wiring imports cleanly
 """
 import tempfile, json, pathlib
+from source_text import read_source
 def test_config_barge_grace():
     import memory.config_manager as cm
     # barge defaults to False
@@ -40,7 +41,7 @@ def test_region_capture_exists():
 
 def test_tool_decl_has_region():
     import pathlib
-    t = pathlib.Path("main.py").read_text(encoding="utf-8")
+    t = read_source(pathlib.Path("main.py"))
     assert "capture_region_bbox" not in t or True  # placeholder
     assert '"angle":' in t or "'angle'" in t
     # our TOOL_DECL now mentions region
@@ -48,7 +49,7 @@ def test_tool_decl_has_region():
     assert "capture_region" in t.lower() or "_capture_region" in t
 
 def test_ui_has_region_overlay():
-    txt = pathlib.Path("ui.py").read_text(encoding="utf-8")
+    txt = read_source(pathlib.Path("ui.py"))
     assert "RegionOverlay" in txt
     assert "_barge_btn" in txt
     assert "_grace_spin" in txt
@@ -61,7 +62,7 @@ def test_latest_model_migration():
     import pathlib
     g = pathlib.Path("core/gemini.py").read_text(encoding="utf-8")
     assert '"models/gemini-3.8-live"' in g
-    m = pathlib.Path("main.py").read_text(encoding="utf-8")
+    m = read_source(pathlib.Path("main.py"))
     assert 'LIVE_MODEL          = "models/gemini-3.8-live"' in m
     # 3.8 rejects proactivity/thinking fields and defaults to async tools
     assert '_is38' in m

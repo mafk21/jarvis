@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from core.action_loader import discover_actions, _SCHEDULING, _BEHAVIORS
+from source_text import read_source
 
 
 SLOW_TOOL_NAMES = ("web_search", "deep_research", "file_processor",
@@ -38,7 +39,7 @@ def test_at_least_some_slow_tools_loaded():
 
 def test_scheduling_passed_through_function_response():
     """main.py attaches scheduling to the FunctionResponse extra fields."""
-    m = Path("main.py").read_text(encoding="utf-8")
+    m = read_source(Path("main.py"))
     assert '_sched = (self._action_registry.scheduling(name)' in m
     assert '_extra = {"scheduling": _sched} if _sched else {}' in m
     assert "response=" in m

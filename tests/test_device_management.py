@@ -15,6 +15,7 @@ import actions.shell_agent as sa
 import core.confirm as confirm_gate
 import core.os_control as osc
 from core.action_loader import discover_actions
+from source_text import read_source
 
 
 # ── 1. Action Loader & main.py Popen Wrapper ─────────────────────────────────
@@ -27,7 +28,7 @@ def test_device_manager_and_open_app_auto_discover():
 
 
 def test_main_windows_popen_respects_visible_window_and_create_new_console():
-    src = Path("main.py").read_text(encoding="utf-8")
+    src = read_source(Path("main.py"))
     assert 'kw.pop("visible_window", False)' in src
     assert "_CREATE_NEW_CONSOLE" in src
     assert "_subprocess._OrigPopen = _OrigPopen" in src

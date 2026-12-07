@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import core.gemini as gem
 import core.os_control as osc
+from source_text import read_source
 
 
 def test_gemini_rest_leads_ladders_with_live_fallback_preserved():
@@ -137,9 +138,9 @@ def test_powershell_invocations_use_noprofile_and_ui_stops_hidden_timers():
     for snippet in ps_calls:
         assert "-NoProfile" in snippet, f"Missing -NoProfile in {snippet}"
 
-    ui_src = (root / "ui.py").read_text(encoding="utf-8")
+    ui_src = read_source(root / "ui.py")
     assert "findChildren(QTimer)" in ui_src
 
-    main_src = (root / "main.py").read_text(encoding="utf-8")
+    main_src = read_source(root / "main.py")
     assert "_dispatch_tool_call" in main_src
     assert "run_in_executor(None, self._screen_memory.capture)" in main_src

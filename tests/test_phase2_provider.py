@@ -1,5 +1,6 @@
 """Phase 2 — Offline & Multi-Provider — offline unit tests."""
 import pathlib
+from source_text import read_source
 
 def test_config_provider_roundtrip():
     import memory.config_manager as cm
@@ -67,7 +68,7 @@ def test_local_voice_probe_no_crash():
     assert "details" in caps
 
 def test_ui_has_offline_controls():
-    txt = pathlib.Path("ui.py").read_text(encoding="utf-8")
+    txt = read_source(pathlib.Path("ui.py"))
     assert "PROVIDER" in txt
     assert "OFFLINE FALLBACK" in txt
     assert "LOCAL STT" in txt
@@ -75,7 +76,7 @@ def test_ui_has_offline_controls():
     assert "set_offline" in txt
 
 def test_main_offline_wiring():
-    txt = pathlib.Path("main.py").read_text(encoding="utf-8")
+    txt = read_source(pathlib.Path("main.py"))
     assert "_run_offline_mode" in txt
     assert "_exit_offline_mode" in txt
     assert "_offline_mode" in txt

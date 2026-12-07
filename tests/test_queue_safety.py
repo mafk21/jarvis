@@ -15,6 +15,7 @@ import pathlib
 
 import core.loop_safety as ls
 from core.loop_safety import out_put_drop_oldest, throttled_loop_exception_handler
+from source_text import read_source
 
 
 def test_out_put_never_raises_and_drops_oldest():
@@ -83,7 +84,7 @@ def test_realtime_send_stall_is_unwrapped_and_classified_as_transport_failure():
 
 
 def test_main_wires_queue_safety():
-    m = pathlib.Path("main.py").read_text(encoding="utf-8")
+    m = read_source(pathlib.Path("main.py"))
     # mic + phone producers all go through drop-oldest
     assert "out_put_drop_oldest" in m
     assert "self.out_queue.put_nowait" not in m      # no raw producer left

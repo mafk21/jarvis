@@ -24,6 +24,7 @@ from core.plugin_loader import discover_plugins
 from memory import accounts
 from memory import config_manager as cfg
 from memory import timeline as tl
+from source_text import read_source
 
 
 def _load_main_with_mock_audio():
@@ -64,7 +65,7 @@ def test_zero_empty_nested_object_schemas_across_all_tools():
     reg = discover_actions(root / "actions", logger=lambda _: None)
     plug = discover_plugins(root / "plugins", core_tool_names=reg.names(), logger=lambda _: None)
 
-    main_src = (root / "main.py").read_text(encoding="utf-8")
+    main_src = read_source(root / "main.py")
     tree = ast.parse(main_src)
     inline_decls = []
     for node in tree.body:

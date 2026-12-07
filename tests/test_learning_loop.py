@@ -7,6 +7,7 @@ immediately for skill_read, and be gated by prompt + hint wiring in main.py.
 import pathlib
 
 from core.skill_loader import discover_skills
+from source_text import read_source
 
 
 BODY = """## Instructions
@@ -100,7 +101,7 @@ def test_write_flattens_multiline_description(tmp_path):
 # ── wiring in main.py / prompt.txt ──────────────────────────────────────────
 
 def test_main_wires_learning_loop():
-    m = pathlib.Path("main.py").read_text(encoding="utf-8")
+    m = read_source(pathlib.Path("main.py"))
     assert '"name": "skill_manage"' in m
     assert "self._skill_registry.write(" in m
     # census + once-per-process hint attached to the shared FunctionResponse

@@ -4,6 +4,7 @@ import pathlib
 import pytest
 
 from core.skill_loader import discover_skills
+from source_text import read_source
 
 BODY = "## Instructions\n\n1. Do it.\n\n## Pitfalls\n\n- None.\n\n## Verification\n\n- Check.\n"
 
@@ -76,6 +77,6 @@ def test_user_folder_is_gitignored():
 
 def test_wiring_in_main_and_prompt():
     root = pathlib.Path(__file__).resolve().parent.parent
-    main = (root / "main.py").read_text(encoding="utf-8")
+    main = read_source(root / "main.py")
     assert 'action == "create_live"' in main and 'user_dir=_base_dir / "skills" / "user"' in main
     assert "create_live" in (root / "core" / "prompt.txt").read_text(encoding="utf-8")

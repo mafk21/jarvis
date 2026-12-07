@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from core import connection_diagnostics as diagnostics
+from source_text import read_source
 
 
 def test_connection_messages_are_actionable():
@@ -35,7 +36,7 @@ def test_diagnostic_log_never_persists_exception_values(monkeypatch, tmp_path):
 
 
 def test_terminal_traceback_is_replaced_by_diagnostic_logging():
-    source = Path("main.py").read_text(encoding="utf-8")
+    source = read_source(Path("main.py"))
     section = source[source.index("_network_markers ="):source.index("# Out of quota", source.index("_network_markers ="))]
     assert "traceback.print_exc" not in section
     assert "_write_connection_failure" in section
