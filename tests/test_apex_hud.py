@@ -14,6 +14,7 @@ from core.apex_bridge import (
     ApexHudBridge,
     map_tool_to_nodes,
 )
+from source_text import read_source
 
 VALID_REASONING_NODES = {
     "memory",
@@ -208,8 +209,8 @@ def test_websocket_bidirectional_events_and_confirm_gate():
 
 def test_ui_and_main_source_wired_to_apex_bridge():
     root = Path(__file__).resolve().parent.parent
-    ui_src = (root / "ui.py").read_text(encoding="utf-8")
-    main_src = (root / "main.py").read_text(encoding="utf-8")
+    ui_src = read_source(root / "ui.py")
+    main_src = read_source(root / "main.py")
 
     assert "ApexHudBridge" in ui_src
     assert "JARVIS_CLASSIC_UI" in ui_src

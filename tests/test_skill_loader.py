@@ -13,6 +13,7 @@ from core.skill_loader import (
     parse_frontmatter,
     SkillRegistry,
 )
+from source_text import read_source
 
 
 def _mk_skill(folder, body, md_name="SKILL.md"):
@@ -150,7 +151,7 @@ def test_empty_skill_dir_never_raises(tmp_path):
 # ── wiring in main.py / prompt.txt ──────────────────────────────────────────
 
 def test_main_wires_skills_layer():
-    m = pathlib.Path("main.py").read_text(encoding="utf-8")
+    m = read_source(pathlib.Path("main.py"))
     assert "from core.skill_loader         import discover_skills" in m
     assert "self._skill_registry = discover_skills(" in m
     assert '"name": "skill_read"' in m

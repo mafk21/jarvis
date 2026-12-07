@@ -40,6 +40,7 @@ from core.echo import (
     speech_band_level,
     voice_confidence,
 )
+from source_text import read_source
 
 
 SR_MIC = 16000
@@ -624,9 +625,7 @@ class TestJarvisLiveRuntimeBargeIn:
         PortAudio `RawOutputStream` on Windows WASAPI/MME), and `_receive_audio`
         clears `self._interrupted` on `sc.interrupted` and `sc.input_transcription`
         so Gemini's next reply is never silently discarded."""
-        src = Path(__file__).resolve().parent.parent.joinpath("main.py").read_text(
-            encoding="utf-8"
-        )
+        src = read_source(Path(__file__).resolve().parent.parent.joinpath("main.py"))
         assert "stream.abort()" not in src
         assert 'if getattr(sc, "interrupted", False):' in src
         assert "if sc.input_transcription and sc.input_transcription.text:" in src
@@ -826,9 +825,7 @@ class TestJarvisLiveRuntimeBargeIn:
 
 class TestMainBargeInWiring:
     def test_main_uses_voiced_barge_in_without_raw_amplitude_bypass(self):
-        src = Path(__file__).resolve().parent.parent.joinpath("main.py").read_text(
-            encoding="utf-8"
-        )
+        src = read_source(Path(__file__).resolve().parent.parent.joinpath("main.py"))
         assert "if lvl > 0.16:" not in src
         assert "interrupt forced ON" not in src
         assert "_barge_preroll" in src

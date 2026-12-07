@@ -1,9 +1,10 @@
 from pathlib import Path
+from source_text import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 MODAL = (ROOT / "apex_ui" / "components" / "SystemDoctorModal.tsx").read_text(encoding="utf-8")
 OVERLAYS = (ROOT / "apex_ui" / "components" / "JarvisHudOverlays.tsx").read_text(encoding="utf-8")
-CLASSIC = (ROOT / "ui.py").read_text(encoding="utf-8")
+CLASSIC = read_source(ROOT / "ui.py")
 
 
 def test_apex_health_center_exposes_identity_evidence_and_states():

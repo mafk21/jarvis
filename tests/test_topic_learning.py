@@ -12,6 +12,7 @@ import pytest
 
 from core import topic_learning as learn
 from actions.topic_learning import topic_learning
+from source_text import read_source
 
 TOPIC = 'Nuclear physics'
 QUOTES = [
@@ -226,7 +227,7 @@ def test_learning_action_and_skill_discover_and_prompt_index_survives(vault, mon
     assert 'Nuclear physics: studied' in learn.prompt_index()
     monkeypatch.setattr(cfg, 'get_personalization_enabled', lambda: False)
     assert learn.prompt_index() == ''
-    main = Path('main.py').read_text()
+    main = read_source(Path('main.py'))
     assert 'from core.topic_learning import prompt_index' in main
     assert 'parts.append(study_index)' in main
 

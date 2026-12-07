@@ -1,5 +1,6 @@
 from pathlib import Path
 from core import ambient_hotkey
+from source_text import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,12 +24,12 @@ def test_compact_dock_has_all_context_modes():
 
 
 def test_crop_question_carries_exact_region_to_vision():
-    source = (ROOT / "ui.py").read_text(encoding="utf-8")
+    source = read_source(ROOT / "ui.py")
     assert "_pending_region_question" in source
     assert "Use screen_process with angle region" in source
 
 
 def test_silent_ask_does_not_replace_apex():
-    source = (ROOT / "ui.py").read_text(encoding="utf-8")
+    source = read_source(ROOT / "ui.py")
     assert "def open_silent_ask" in source
     assert "_ensure_bg_dock" in source
