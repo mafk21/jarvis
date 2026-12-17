@@ -18,6 +18,11 @@ app screen**. Existing `ApexHeroOrb.tsx` and `ApexCore3D.jsx` remain unchanged.
 Use the existing system controls / edition selection to choose Female. No new
 onboarding, preference store, voice policy or backend endpoint is introduced.
 
+When quiet, the avatar holds its last pose instead of drawing in a loop. Motion
+wakes for voice activity, pointer and camera interaction, traces, and effects
+such as rebirth. The 3D ORBIT control intentionally keeps the avatar moving.
+When the HUD is hidden or in background mode, the canvas skips drawing.
+
 Run `npm ci && npm run build` here to update `static_hud/`, served by the Python
 bridge. A static preview has no live voice session or API; desktop settings and
 state still come from the existing bridge.

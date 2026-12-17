@@ -12,12 +12,15 @@ class FemaleInterfaceTests(unittest.TestCase):
         for rejected in ('SphereGeometry','sculpture()', 'ShaderMaterial','Canvas'):
             self.assertNotIn(rejected,s)
 
-    def test_appearance_caches_are_isolated(self):
-        s=(ROOT/'components/ApexMaleHumanoid.tsx').read_text()
-        for token in ('cachedAssetsPromises.get(appearance)', 'cachedAssetsPromises.delete(appearance)', '`${appearance}:${tier}`', 'cachedParticleTiers.get(cacheKey)'):
-            self.assertIn(token,s)
-        self.assertIn('appearance = "male"',s)
-        self.assertIn('loadDecodedAssets(appearance)',s)
+    def test_appearance_cache_keeps_only_current_decoded_assets(self):
+        s = (ROOT / 'components/ApexMaleHumanoid.tsx').read_text()
+        self.assertIn('cachedAssets?.appearance === appearance', s)
+        self.assertIn('cachedAssets?.promise === promise', s)
+        self.assertIn('cachedAssets = { appearance, promise }', s)
+        self.assertNotIn('cachedParticleTiers', s)
+        self.assertIn('appearance = "male"', s)
+        self.assertIn('loadDecodedAssets(appearance)', s)
+        self.assertIn('geometry.dispose()', s)
 
     def test_assets_and_palette_are_female_specific(self):
         s=(ROOT/'components/ApexMaleHumanoid.tsx').read_text()
