@@ -5,6 +5,7 @@
 Zero external dependencies (stdlib only). Handles:
   • Python >= 3.11 environment & prebuilt `apex_ui/static_hud` verification
   • Virtual environment creation (`.venv`) + `requirements.txt` installation
+  • Optional Playwright Chromium and Firefox preinstallation (with --with-browsers)
   • Native 1-click desktop launcher generation (Windows `.bat`, macOS `.command`, Linux `.sh`)
   • Immediate boot into JARVIS (first-run Gemini API key + optional Integrations + Male/Female chooser)
 """
@@ -105,13 +106,27 @@ def ensure_venv_and_deps() -> Path:
     return vpy
 
 
+def install_playwright_browsers(python: str | Path) -> bool:
+    print("[JARVIS Installer] Installing optional Playwright Chromium and Firefox…")
+    try:
+        subprocess.run([str(python), "-m", "playwright", "install", "chromium", "firefox"], check=True)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print(f"Optional browsers were not installed: {exc}", file=sys.stderr)
+        print(f'JARVIS can still launch. Retry with: "{python}" -m playwright install chromium firefox', file=sys.stderr)
+        return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="JARVIS 1-Click Native Installer & Launcher")
     parser.add_argument("--check", action="store_true", help="Verify environment & prebuilt HUD")
     parser.add_argument("--shortcuts", action="store_true", help="Generate native 1-click launchers")
     parser.add_argument("--install", action="store_true", help="Create .venv and install dependencies")
+    parser.add_argument("--with-browsers", action="store_true", help="Preinstall Chromium and Firefox for browser automation (requires --install)")
     parser.add_argument("--launch", action="store_true", help="Launch JARVIS after setup")
     args = parser.parse_args(argv)
+    if args.with_browsers and not args.install:
+        parser.error("--with-browsers requires --install")
 
     status = check_environment()
     if args.check:
@@ -138,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.install:
         py_exec = ensure_venv_and_deps()
         write_native_launchers(BASE_DIR)
+        if args.with_browsers and not install_playwright_browsers(py_exec):
+            return 1
 
     if args.launch:
         return subprocess.call([str(py_exec), str(BASE_DIR / "main.py")], cwd=str(BASE_DIR))

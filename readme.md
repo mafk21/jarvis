@@ -48,7 +48,7 @@ Before installing JARVIS, make sure you have:
 - **Windows 10/11, macOS, or Linux** on a 64-bit computer.
 - **Python 3.11 or 3.12 (64-bit).** Python 3.12 is recommended. Python 3.13+ is not currently supported because some native packages may not provide compatible wheels yet.
 - **Git** for cloning and updating the repository.
-- **An internet connection** for the initial Python dependencies and Playwright browser download.
+- **An internet connection** for the initial Python dependencies. The optional automation browser downloads also need internet access.
 - **At least 2 GB of free disk space.** Keep 5 GB free for a more comfortable installation; local Ollama models require additional space.
 - **A microphone and speakers/headphones** for voice features. Text input can be used without them.
 - **At least one supported AI provider** configured during onboarding: Gemini or OpenAI for native realtime voice, Claude for turn-by-turn voice using on-device speech, or a supported local model.
@@ -137,7 +137,21 @@ python3.12 setup.py
 python3.12 main.py
 ```
 
-The setup command installs the required Python packages and Playwright browsers. Configure Gemini, OpenAI, or supported local AI components during onboarding. Credentials and model files are not included in the repository. Optional voice, document, and wake-word packages are listed in `requirements-optional.txt` (`pip install -r requirements-optional.txt`); JARVIS runs without them.
+The setup command installs the required Python packages. It no longer downloads extra browsers by default. The standard HUD uses a supported browser already installed on your system. Configure Gemini, OpenAI, or supported local AI components during onboarding. Credentials and model files are not included in the repository. Optional voice, document, and wake-word packages are listed in `requirements-optional.txt` (`pip install -r requirements-optional.txt`); JARVIS runs without them.
+
+To have Playwright's Chromium and Firefox available for browser automation before going offline, run one of these while connected:
+
+```powershell
+# Windows (PowerShell)
+py -3.12 setup.py --with-browsers
+```
+
+```bash
+# macOS / Linux
+python3.12 setup.py --with-browsers
+```
+
+With the native installer, add `--with-browsers` to `install_jarvis.py --install`. In an already configured Python environment, you can also run `python -m playwright install chromium firefox` without reinstalling the Python packages. Playwright WebKit for Safari automation is a separate optional download (`python -m playwright install webkit`). Existing browser downloads are not removed.
 
 After setup, you can also use the native launcher included for your system:
 
