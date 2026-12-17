@@ -1,0 +1,54 @@
+name: Jarvis Windows resource benchmark
+on:
+  pull_request:
+    types: [opened]
+    paths:
+      - '.github/workflows/jarvis-windows-benchmark.yml'
+      - 'tools/benchmark_windows.py'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'bench/windows-resources'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install core Jarvis and measure mock Gemini
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}\jarvis-benchmark-browsers
+          HF_HOME: ${{ runner.temp }}\jarvis-benchmark-hf
+          HF_HUB_DISABLE_XET: '1'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m venv "$env:RUNNER_TEMP\jarvis-benchmark-env"
+          $python = "$env:RUNNER_TEMP\jarvis-benchmark-env\Scripts\python.exe"
+          & $python -m pip --disable-pip-version-check install --no-cache-dir -q -r requirements.txt
+          & $python -m playwright install chromium firefox
+          & $python tools/benchmark_windows.py disk core
+          $env:HF_HUB_OFFLINE = '1'
+          & $python tools/benchmark_windows.py gemini
+      - name: Install local speech and measure mock Claude
+        if: always() && !cancelled()
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}\jarvis-benchmark-browsers
+          HF_HOME: ${{ runner.temp }}\jarvis-benchmark-hf
+          HF_HUB_DISABLE_XET: '1'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $python = "$env:RUNNER_TEMP\jarvis-benchmark-env\Scripts\python.exe"
+          & $python -m pip --disable-pip-version-check install --no-cache-dir -q 'faster-whisper==1.2.1'
+          & $python -c 'from core.live_local_speech import _load_model; _load_model()'
+          & $python tools/benchmark_windows.py disk with-local-speech
+          $env:HF_HUB_OFFLINE = '1'
+          & $python tools/benchmark_windows.py claude
