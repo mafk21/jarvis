@@ -533,6 +533,7 @@ export default function ApexWorld() {
     activePersona,
     theme,
     orbState,
+    backgroundMode,
     rawState,
     lastSubtitle,
     trace,
@@ -706,6 +707,7 @@ export default function ApexWorld() {
           >
             <HumanoidFigure
               state={orbState}
+              backgroundMode={backgroundMode}
               trace={trace}
               reducedMotion={reduced}
               constellationVisible={maleWebVisible}

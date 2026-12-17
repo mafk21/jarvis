@@ -1,6 +1,6 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
@@ -23,6 +23,8 @@ const TORSO_Y_PIVOT = -1.85;
 const ASSEMBLY_DURATION_SECONDS = 2.85;
 const SHOCKWAVE_DURATION_SECONDS = 2.4;
 const MOOD_BLOOM_SECONDS = 0.68;
+const ACTIVE_TAIL_MS = 1400;
+const LISTENING_LEVEL = 0.08;
 
 // Screen-space eye/head reference center (50% X, 38% Y from top of viewport)
 const EYE_SCREEN_X = 0.5;
@@ -81,8 +83,8 @@ const SRGB_TO_LINEAR = (() => {
   return lut;
 })();
 
-const cachedAssetsPromises = new Map<HumanoidAppearance, Promise<DecodedAssets>>();
-const cachedParticleTiers = new Map<string, HumanoidParticleData>();
+// Retain only the current appearance's decoded input for quick quality changes.
+let cachedAssets: { appearance: HumanoidAppearance; promise: Promise<DecodedAssets> } | null = null;
 
 function hash01(v: number): number {
   const raw = Math.sin(v * 12.9898 + 0.1234) * 43758.5453;
@@ -217,8 +219,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 }
 
 function loadDecodedAssets(appearance: HumanoidAppearance = "male"): Promise<DecodedAssets> {
-  const cached = cachedAssetsPromises.get(appearance);
-  if (cached) return cached;
+  if (cachedAssets?.appearance === appearance) return cachedAssets.promise;
 
   const promise = Promise.all([
     loadImageElement(appearance === "female" ? "/hologram/female_portrait.png" : PORTRAIT_URL),
@@ -247,11 +248,11 @@ function loadDecodedAssets(appearance: HumanoidAppearance = "male"): Promise<Dec
       return { width, height, portrait, depth };
     })
     .catch((err) => {
-      cachedAssetsPromises.delete(appearance);
+      if (cachedAssets?.promise === promise) cachedAssets = null;
       throw err;
     });
 
-  cachedAssetsPromises.set(appearance, promise);
+  cachedAssets = { appearance, promise };
   return promise;
 }
 
@@ -391,10 +392,6 @@ function buildHumanoidParticles(
   tier: RenderTier,
   appearance: HumanoidAppearance = "male"
 ): HumanoidParticleData {
-  const cacheKey = `${appearance}:${tier}`;
-  const cached = cachedParticleTiers.get(cacheKey);
-  if (cached) return cached;
-
   const { width: W, height: H, portrait, depth } = assets;
   const step = tier === "high" ? 1 : tier === "medium" ? 2 : 3;
   const worldH = WORLD_W * (H / W);
@@ -795,7 +792,7 @@ function buildHumanoidParticles(
     );
   }
 
-  const built = sortParticlesBackToFront({
+  return sortParticlesBackToFront({
     count,
     tier,
     worldH,
@@ -807,9 +804,6 @@ function buildHumanoidParticles(
     meta: meta.subarray(0, count * 3),
     rig: rig.subarray(0, count * 2),
   });
-
-  cachedParticleTiers.set(cacheKey, built);
-  return built;
 }
 
 const VERTEX_SHADER = /* glsl */ `
@@ -1145,6 +1139,8 @@ type PointsCloudProps = {
   state: OrbState;
   reducedMotion: boolean;
   turntable: boolean;
+  backgroundMode: boolean;
+  wakeFrameRef: React.MutableRefObject<(() => void) | null>;
   audioLevelRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<PointerState>;
   assemblyRun: number;
@@ -1162,6 +1158,8 @@ function HumanoidPointCloud({
   state,
   reducedMotion,
   turntable,
+  backgroundMode,
+  wakeFrameRef,
   audioLevelRef,
   pointerRef,
   assemblyRun,
@@ -1217,6 +1215,32 @@ function HumanoidPointCloud({
   });
 
   const fpsMonitor = useRef({ frames: 0, startedAt: 0, reported: false });
+  const invalidate = useThree((root) => root.invalidate);
+  const lastDrawSize = useRef({ width: 0, height: 0 });
+  const needsSettledFrame = useRef(true);
+  const activeUntil = useRef(0);
+
+  const wakeFrame = useCallback(() => {
+    if (backgroundMode || document.hidden) {
+      fpsMonitor.current.startedAt = 0;
+      fpsMonitor.current.frames = 0;
+      return;
+    }
+    activeUntil.current = performance.now() + ACTIVE_TAIL_MS;
+    invalidate();
+  }, [backgroundMode, invalidate]);
+
+  const canvas = useThree((root) => root.gl.domElement);
+  useEffect(() => {
+    wakeFrameRef.current = wakeFrame;
+    document.addEventListener("visibilitychange", wakeFrame);
+    canvas.addEventListener("webglcontextrestored", wakeFrame);
+    return () => {
+      wakeFrameRef.current = null;
+      document.removeEventListener("visibilitychange", wakeFrame);
+      canvas.removeEventListener("webglcontextrestored", wakeFrame);
+    };
+  }, [canvas, wakeFrame, wakeFrameRef]);
 
   useEffect(() => {
     const tr = moodTransition.current;
@@ -1311,12 +1335,40 @@ function HumanoidPointCloud({
 
   useEffect(() => () => material.dispose(), [material]);
 
-  useFrame(({ clock, gl, camera }, rawDt) => {
-    const dt = Math.min(rawDt, 0.05);
+  useEffect(() => {
+    wakeFrame();
+  }, [wakeFrame, state, data, reducedMotion, turntable, assemblyRun, pulseSeq, brainEvent]);
+
+  useFrame(({ clock, gl, scene, camera }, rawDt) => {
+    if (backgroundMode || document.hidden) return;
     const t = clock.elapsedTime;
+    const rawLevel = audioLevelRef.current || 0;
+    const assemblyPending = !reducedMotion && assemblyClock.current.completedRun !== assemblyRun;
+    const responseSettling = moodTransition.current.progress < 1 ||
+      brainEnvelope.current.activity > 0 || voiceEnvelope.current > 0.015;
+    const active = performance.now() < activeUntil.current || turntable || pointerRef.current.dragging ||
+      assemblyPending || shockwaveClock.current.active || responseSettling || state === "speaking" ||
+      state === "thinking" || (state === "listening" && rawLevel > LISTENING_LEVEL);
+
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl.getContext();
+    if (active) {
+      // Keep display-paced frames during motion; the first quiet frame below
+      // completes the transition, then leaves the last pose on screen.
+      needsSettledFrame.current = true;
+      invalidate();
+    } else {
+      fpsMonitor.current.startedAt = 0;
+      fpsMonitor.current.frames = 0;
+      if (!needsSettledFrame.current && lastDrawSize.current.width === width &&
+        lastDrawSize.current.height === height) return;
+      needsSettledFrame.current = false;
+    }
+    lastDrawSize.current.width = width;
+    lastDrawSize.current.height = height;
+    const dt = Math.min(rawDt, 0.05);
     const dpr = gl.getPixelRatio();
 
-    if (!fpsMonitor.current.reported && t > 3.6) {
+    if (active && !fpsMonitor.current.reported && t > 0.65) {
       if (fpsMonitor.current.startedAt === 0) {
         fpsMonitor.current.startedAt = t;
         fpsMonitor.current.frames = 0;
@@ -1479,11 +1531,10 @@ function HumanoidPointCloud({
     }
     const shimmer = THREE.MathUtils.lerp(tr.prev.shimmer, tr.next.shimmer, tr.progress);
 
-    const rawLevel = audioLevelRef.current || 0;
     const speakingActive = state === "speaking";
     const targetVoice = speakingActive
       ? Math.max(0.38, Math.min(1, 0.32 + rawLevel * 1.45))
-      : rawLevel > 0.08 && state === "listening"
+      : rawLevel > LISTENING_LEVEL && state === "listening"
       ? rawLevel * 0.25
       : 0;
     const envSpeed = targetVoice > voiceEnvelope.current ? 15.0 : 6.8;
@@ -1578,18 +1629,27 @@ function HumanoidPointCloud({
     uniforms.uBrainActivity.value = brainEnvelope.current.activity;
     uniforms.uBrainTone.value = brainEnvelope.current.tone;
     uniforms.uEffects.value = reducedMotion ? 0.35 : 1.0;
-  });
+    gl.render(scene, camera);
+  }, 1);
 
   return <points geometry={geometry} material={material} frustumCulled={false} />;
 }
 
 function AudioLevelProbe({
   targetRef,
+  wakeFrameRef,
+  state,
 }: {
   targetRef: React.MutableRefObject<number>;
+  wakeFrameRef: React.MutableRefObject<(() => void) | null>;
+  state: OrbState;
 }) {
   const level = useJarvisAudioLevel();
-  targetRef.current = level;
+  useEffect(() => {
+    const crossedThreshold = targetRef.current <= LISTENING_LEVEL && level > LISTENING_LEVEL;
+    targetRef.current = level;
+    if (state === "listening" && crossedThreshold) wakeFrameRef.current?.();
+  }, [level, state, targetRef, wakeFrameRef]);
   return null;
 }
 
@@ -1601,6 +1661,7 @@ export default function ApexMaleHumanoid({
   onToggleConstellation,
   pulseSignal = 0,
   appearance = "male",
+  backgroundMode = false,
 }: {
   state: OrbState;
   trace: TraceEvent | null;
@@ -1609,8 +1670,10 @@ export default function ApexMaleHumanoid({
   onToggleConstellation?: () => void;
   pulseSignal?: number;
   appearance?: HumanoidAppearance;
+  backgroundMode?: boolean;
 }) {
   const audioLevelRef = useRef(0);
+  const wakeFrameRef = useRef<(() => void) | null>(null);
   const [qualityMode, setQualityMode] = useState<HumanoidQualityMode>("auto");
   const [autoFallback, setAutoFallback] = useState(false);
   const [particleData, setParticleData] = useState<HumanoidParticleData | null>(null);
@@ -1686,6 +1749,7 @@ export default function ApexMaleHumanoid({
       pointerRef.current.x = THREE.MathUtils.clamp(nx, -1, 1);
       pointerRef.current.y = THREE.MathUtils.clamp(ny, -1, 1);
       pointerRef.current.inside = true;
+      wakeFrameRef.current?.();
 
       if (pointerRef.current.dragging) {
         const dxPx = clientX - dragLastX;
@@ -1710,9 +1774,11 @@ export default function ApexMaleHumanoid({
       pointerRef.current.dragging = true;
       dragLastX = e.clientX;
       dragLastY = e.clientY;
+      wakeFrameRef.current?.();
     };
 
     const onPointerUp = () => {
+      if (pointerRef.current.dragging) wakeFrameRef.current?.();
       pointerRef.current.dragging = false;
     };
 
@@ -1721,6 +1787,7 @@ export default function ApexMaleHumanoid({
       pointerRef.current.dragAzimuth = 0;
       pointerRef.current.dragElevation = 0;
       pointerRef.current.zoomDist = CAM_Z;
+      wakeFrameRef.current?.();
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -1730,6 +1797,7 @@ export default function ApexMaleHumanoid({
         5.15,
         8.65
       );
+      wakeFrameRef.current?.();
     };
 
     const onKeyReset = (e: KeyboardEvent) => {
@@ -1737,6 +1805,7 @@ export default function ApexMaleHumanoid({
         pointerRef.current.dragAzimuth = 0;
         pointerRef.current.dragElevation = 0;
         pointerRef.current.zoomDist = CAM_Z;
+        wakeFrameRef.current?.();
       }
     };
 
@@ -1754,12 +1823,14 @@ export default function ApexMaleHumanoid({
       if (!e.relatedTarget) {
         pointerRef.current.inside = false;
         pointerRef.current.dragging = false;
+        wakeFrameRef.current?.();
       }
     };
 
     const onWindowBlur = () => {
       pointerRef.current.inside = false;
       pointerRef.current.dragging = false;
+      wakeFrameRef.current?.();
     };
 
     window.addEventListener("pointerdown", onPointerDown, {
@@ -1977,7 +2048,7 @@ export default function ApexMaleHumanoid({
         overflow: "hidden",
       }}
     >
-      <AudioLevelProbe targetRef={audioLevelRef} />
+      <AudioLevelProbe targetRef={audioLevelRef} wakeFrameRef={wakeFrameRef} state={state} />
       <div
         aria-hidden="true"
         style={{
@@ -1992,6 +2063,7 @@ export default function ApexMaleHumanoid({
       {particleData && (
         <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
           <Canvas
+            frameloop="demand"
             style={{ width: "100%", height: "100%", display: "block" }}
             camera={{ position: [0, CAM_Y, CAM_Z], fov: 38 }}
             dpr={effectiveTier === "high" ? [1, 1.5] : 1}
@@ -2012,6 +2084,8 @@ export default function ApexMaleHumanoid({
               state={state}
               reducedMotion={reducedMotion}
               turntable={turntable}
+              backgroundMode={backgroundMode}
+              wakeFrameRef={wakeFrameRef}
               audioLevelRef={audioLevelRef}
               pointerRef={pointerRef}
               assemblyRun={assemblyRun}
