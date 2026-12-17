@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import statistics
 import subprocess
 import sys
@@ -34,9 +35,9 @@ def disk_bytes(root, exclude=()):
     return total
 
 
-def disk(label):
+def disk(label, root=ROOT):
     report(label, logical_disk_bytes={
-        'checkout_without_git': disk_bytes(ROOT, exclude=('.git',)),
+        'checkout_without_git': disk_bytes(root, exclude=('.git', '__pycache__')),
         'venv_excluding_system_python': disk_bytes(sys.prefix),
         'playwright_browsers': disk_bytes(os.environ['PLAYWRIGHT_BROWSERS_PATH']),
         'whisper_cache': disk_bytes(os.environ['HF_HOME']),
@@ -57,7 +58,7 @@ def browser_state(pids):
         pid = win32process.GetWindowThreadProcessId(hwnd)[1]
         if pid in pids and win32gui.GetClassName(hwnd).startswith('Chrome_WidgetWin'):
             title = win32gui.GetWindowText(hwnd).lower()
-            if title == 'jarvis' or title.startswith(('jarvis —', 'jarvis -', 'friday —')):
+            if title in ('jarvis', 'friday') or title.startswith(('jarvis —', 'jarvis -', 'friday —')):
                 states.append((win32gui.IsWindowVisible(hwnd), win32gui.IsIconic(hwnd)))
         return True
 
@@ -96,6 +97,11 @@ def app(mode, window_state_path):
     main.start_webhook = lambda: 'disabled for benchmark'
     cfg.is_configured = lambda: True
     cfg.get_provider = lambda: 'anthropic' if mode == 'claude' else 'gemini'
+    persona = os.environ.get('JARVIS_BENCH_PERSONA', 'male')
+    cfg.get_persona = lambda: persona
+    main.get_persona = cfg.get_persona
+    import ui
+    ui.get_persona = cfg.get_persona
     main._resolve_live_engine = lambda **_: cfg.get_provider()
     for method in ('wait_for_api_key', 'wait_for_integrations', 'wait_for_persona'):
         setattr(main.JarvisUI, method, lambda self: None)
@@ -201,7 +207,7 @@ def app(mode, window_state_path):
                 return
             if state == 'wait_open' and connected.is_set() and bridge._had_ws_client and bridge._clients and visible:
                 change('settle_open')
-            elif state == 'settle_open' and now - since > 5:
+            elif state == 'settle_open' and now - since > 9:
                 if visible and bridge._clients:
                     mark('idle_open')
                     change('idle_open')
@@ -249,11 +255,11 @@ def app(mode, window_state_path):
     main.main()
 
 
-def phase_report(mode, phase, rows):
+def phase_report(mode, phase, rows, trial):
     if not rows:
         return
     seconds = sum(row[0] for row in rows)
-    report('phase', mode=mode, phase=phase, seconds=round(seconds, 2), samples=len(rows),
+    report('phase', **trial, mode=mode, phase=phase, seconds=round(seconds, 2), samples=len(rows),
            processes_median=statistics.median(row[4] for row in rows),
            private_resident_median_MiB=round(statistics.median(row[3] for row in rows)/MIB, 1),
            private_resident_sampled_peak_MiB=round(max(row[3] for row in rows)/MIB, 1),
@@ -261,19 +267,21 @@ def phase_report(mode, phase, rows):
            cpu_average_percent_of_one_logical_core=round(100*sum(row[1] for row in rows)/seconds, 1))
 
 
-def measure(mode):
-    import shutil
+def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
+    trial = dict(build=build, repetition=repetition, persona=persona)
     # Keep child output local and emit only benchmark event labels and numeric stats.
     env = {k: v for k, v in os.environ.items() if not any(
         word in k.upper() for word in ('TOKEN', 'SECRET', 'API_KEY', 'PASSWORD'))}
     env.update(JARVIS_HUD_NO_LAUNCH='0', JARVIS_CLASSIC_UI='0',
                JARVIS_SKIP_PERSONA_PROMPT='1', JARVIS_SPEECH_LANGUAGE='en',
-               HF_HUB_OFFLINE='1', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
+               HF_HUB_OFFLINE='1', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
+               JARVIS_BENCH_PERSONA=persona)
     env.pop('QT_QPA_PLATFORM', None)
     # Jarvis writes config/profile beside its source. Give each mode an independent copy.
     with tempfile.TemporaryDirectory(prefix='jarvis-benchmark-') as work:
         checkout = Path(work) / 'jarvis'
-        shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns('.git', '__pycache__'))
+        shutil.copytree(root, checkout, ignore=shutil.ignore_patterns('.git', '__pycache__'))
+        shutil.copyfile(__file__, checkout/'tools'/'benchmark_windows.py')
         logfile = Path(work) / 'child.log'
         statefile = Path(work) / 'window.json'
         last_window_state = None
@@ -298,7 +306,7 @@ def measure(mode):
                 for line in lines:
                     if line.startswith(b'BENCH|'):
                         event = line.decode('ascii', 'replace').strip().split('|', 1)[1]
-                        report('event', mode=mode, milestone=event)
+                        report('event', **trial, mode=mode, milestone=event)
                         if event in ('idle_open', 'idle_hidden', 'voice', 'transition'):
                             phase = event
                         if event == 'complete':
@@ -346,16 +354,68 @@ def measure(mode):
             psutil.wait_procs(list(known), timeout=10)
             if not completed:
                 # Don't publish partial phase metrics as if GUI/voice verification passed.
-                report('incomplete', mode=mode, last_phase=phase or 'startup')
+                report('incomplete', **trial, mode=mode, last_phase=phase or 'startup')
                 return False
             for name, rows in samples.items():
-                phase_report(mode, name, rows)
+                phase_report(mode, name, rows, trial)
             return bool(samples.get('idle_open') and samples.get('idle_hidden') and
                         (mode != 'claude' or samples.get('voice')))
 
 
 def event_invalid(lines):
     return any(line.startswith(b'BENCH|invalid_') for line in lines)
+
+
+
+def command(label, cwd, args, env=None):
+    completed = subprocess.run([sys.executable, *args], cwd=cwd, env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    report('setup_step', step=label, ok=completed.returncode == 0)
+    return completed.returncode == 0
+
+
+def compare(baseline):
+    if (baseline/'requirements.txt').read_bytes() != (ROOT/'requirements.txt').read_bytes():
+        raise SystemExit('Cannot pair checkouts with different core dependencies.')
+    work = Path(os.environ['RUNNER_TEMP']) / 'jarvis-benchmark-data'
+    work.mkdir(exist_ok=False)
+    os.environ.update(HF_HOME=str(work/'whisper'), HF_HUB_DISABLE_XET='1',
+                      PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1',
+                      PIP_NO_CACHE_DIR='1', PIP_DISABLE_PIP_VERSION_CHECK='1')
+    jobs = [
+        ('candidate_default', ROOT, []),
+        ('baseline_default', baseline, []),
+        ('candidate_opt_in', ROOT, ['--with-browsers']),
+    ]
+    browser_paths = {}
+    for label, root, flags in jobs:
+        os.environ['PLAYWRIGHT_BROWSERS_PATH'] = str(work/label)
+        browser_paths[label] = os.environ['PLAYWRIGHT_BROWSERS_PATH']
+        if not command(label, root, ['setup.py', *flags]):
+            return False
+        browser_bytes = disk_bytes(work/label)
+        if bool(browser_bytes) != (label != 'candidate_default'):
+            report('invalid_browser_pack', build=label, browser_bytes=browser_bytes)
+            return False
+        disk(label, root)
+    # Both builds use exactly the same Python, browser installation path and model
+    # during the runtime comparison. Neither HUD needs the automation browsers.
+    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = browser_paths['candidate_default']
+    if not command('install_local_speech', ROOT, ['-m', 'pip', 'install', 'faster-whisper==1.2.1']):
+        return False
+    if not command('prepare_local_speech', ROOT, ['-c', 'from core.live_local_speech import _load_model; _load_model()']):
+        return False
+    disk('candidate_default_with_local_speech', ROOT)
+    ok = True
+    for repetition, persona in enumerate(('male', 'female', 'male'), 1):
+        order = [('baseline', baseline), ('candidate', ROOT)]
+        if repetition % 2 == 0:
+            order.reverse()
+        for mode in ('gemini', 'claude'):
+            for build, root in order:
+                # Keep testing independent pairs if one launched but could not complete.
+                ok = measure(mode, root=root, build=build, repetition=repetition, persona=persona) and ok
+    return ok
 
 
 if __name__ == '__main__':
@@ -369,6 +429,8 @@ if __name__ == '__main__':
         report('machine', platform=platform.platform(), cpu=os.environ.get('PROCESSOR_IDENTIFIER'),
                runner_image=os.environ.get('ImageVersion'), python=platform.python_version(),
                logical_cores=psutil.cpu_count(), os_ram_MiB=round(psutil.virtual_memory().total / MIB))
+        if len(sys.argv) == 3 and sys.argv[1] == 'compare':
+            raise SystemExit(0 if compare(Path(sys.argv[2]).resolve()) else 1)
         modes = sys.argv[1:] or ['gemini', 'claude']
         if any(mode not in ('gemini', 'claude') for mode in modes):
             raise SystemExit('Select gemini or claude.')
