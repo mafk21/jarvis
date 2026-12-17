@@ -3,19 +3,19 @@ JARVIS — one-time setup.
 
 Installs the Python dependencies for THIS operating system only: the OS-specific
 packages in requirements.txt carry `sys_platform` markers, so a macOS or Linux
-user never pulls Windows-only libraries (and vice-versa). Then it fetches the
-Playwright browsers needed for web automation (current-OS builds only).
+user never pulls Windows-only libraries (and vice-versa). Use --with-browsers
+to preinstall the optional Chromium and Firefox builds for browser automation.
 
-Two things it deliberately does NOT install:
-  * the optional local wake word ("Hey Jarvis") — one-click, opt-in, from
-    ⚙ → WAKE WORD inside the app;
-  * anything for the avatar — the holographic head renders in software on the
-    PyQt6 and numpy already listed here. No GPU, no OpenGL, no extra packages.
+The optional local wake word is still enabled from the app, and the HUD ships
+prebuilt. Neither requires the Playwright browser downloads.
 """
+import argparse
 import platform
 import subprocess
 import sys
 from pathlib import Path
+
+from install_jarvis import install_playwright_browsers
 
 OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 HERE = Path(__file__).resolve().parent
@@ -75,7 +75,13 @@ def _check_assets() -> None:
         )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Install JARVIS Python dependencies")
+    parser.add_argument(
+        "--with-browsers", action="store_true",
+        help="also preinstall Playwright Chromium and Firefox for browser automation",
+    )
+    args = parser.parse_args(argv)
     print(f"⚙  JARVIS setup — detected OS: {OS or 'unknown'}, "
           f"Python {sys.version_info[0]}.{sys.version_info[1]}")
     _check_python()
@@ -84,19 +90,11 @@ def main() -> None:
     _run("Installing Python dependencies (OS-specific extras auto-filtered)…",
          [sys.executable, "-m", "pip", "install", "-r", str(HERE / "requirements.txt")])
 
-    # Chromium covers Chrome/Edge/Opera/Brave/Vivaldi; Firefox for Firefox.
-    # (Safari automation additionally needs: python -m playwright install webkit)
-    # Not fatal: these are a few hundred megabytes from a CDN that a corporate
-    # network or a flaky connection can refuse, and everything except browser
-    # automation works without them. Failing the whole install there would send
-    # a user away from a working app.
-    try:
-        _run("Installing Playwright browsers (chromium + firefox)…",
-             [sys.executable, "-m", "playwright", "install", "chromium", "firefox"])
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"\n⚠️  Playwright browsers were not installed ({e}).")
-        print("    Everything except browser automation works. Retry later with:")
-        print(f'    {sys.executable} -m playwright install chromium firefox')
+    if args.with_browsers:
+        if not install_playwright_browsers(sys.executable):
+            raise SystemExit(1)
+    else:
+        print("    Skipped optional Playwright browser downloads. Add --with-browsers to preinstall them.")
 
     _check_assets()
 
