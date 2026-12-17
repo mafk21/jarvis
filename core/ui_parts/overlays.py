@@ -151,11 +151,11 @@ class SetupOverlay(QWidget):
         sep.setStyleSheet(f"color: {C.BORDER};"); layout.addWidget(sep)
         layout.addSpacing(4)
 
-        layout.addWidget(_lbl("OPENAI OR GEMINI API KEY", 8, color=C.TEXT_DIM,
+        layout.addWidget(_lbl("CLAUDE, OPENAI, OR GEMINI API KEY", 8, color=C.TEXT_DIM,
                                align=Qt.AlignmentFlag.AlignLeft))
         self._key_input = QLineEdit()
         self._key_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self._key_input.setPlaceholderText("sk-proj-…  or  AIzaSy…")
+        self._key_input.setPlaceholderText("sk-ant-…  /  sk-proj-…  /  AIzaSy…")
         self._key_input.setFont(QFont("Courier New", 10))
         self._key_input.setFixedHeight(32)
         self._key_input.setStyleSheet(f"""

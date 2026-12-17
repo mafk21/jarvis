@@ -513,7 +513,7 @@ export function JarvisProvider({ children }: { children: React.ReactNode }) {
     anthropicKeyMasked: "",
     anthropicModel: "claude-sonnet-4-5",
     openaiModel: "gpt-4o",
-    openaiRealtimeModel: "gpt-4o-realtime-preview",
+    openaiRealtimeModel: "gpt-realtime-2.1-mini",
     openaiBaseUrl: "https://api.openai.com/v1",
   });
 

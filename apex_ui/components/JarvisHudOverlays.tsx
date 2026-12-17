@@ -141,7 +141,7 @@ export default function JarvisHudOverlays() {
   const [providerPref, setProviderPref] = useState<string>("auto");
   const [openaiModelInput, setOpenaiModelInput] = useState<string>("gpt-4o");
   const [openaiRealtimeInput, setOpenaiRealtimeInput] = useState<string>(
-    "gpt-4o-realtime-preview"
+    "gpt-realtime-2.1-mini"
   );
   const [savingKey, setSavingKey] = useState(false);
   const [keyError, setKeyError] = useState("");
@@ -213,7 +213,7 @@ export default function JarvisHudOverlays() {
       setAnthropicModelInput(aiProviders.anthropicModel || "claude-sonnet-4-5");
       setOpenaiModelInput(aiProviders.openaiModel || "gpt-4o");
       setOpenaiRealtimeInput(
-        aiProviders.openaiRealtimeModel || "gpt-4o-realtime-preview"
+        aiProviders.openaiRealtimeModel || "gpt-realtime-2.1-mini"
       );
       setKeyError("");
     }
@@ -1981,12 +1981,12 @@ export default function JarvisHudOverlays() {
         </div>
       )}
 
-      {/* ── First-Boot / Reconfigure OpenAI & Gemini AI Engines Modal ── */}
+      {/* ── First-Boot / Reconfigure AI Engines Modal ── */}
       {setupOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Configure OpenAI and Gemini API Keys"
+          aria-label="Configure AI provider keys"
           style={{
             position: "fixed",
             inset: 0,
@@ -2026,7 +2026,7 @@ export default function JarvisHudOverlays() {
               >
                 {!integrationsReady
                   ? `STEP 1 OF 3 · AI ENGINES (${assistantName.toUpperCase()})`
-                  : `AI ENGINES · OPENAI & GEMINI`}
+                  : `AI ENGINES`}
               </span>
               {(["male", "female"] as PersonaMode[]).map((pKey) => {
                 const pTheme = PERSONA_THEMES[pKey];
@@ -2082,14 +2082,14 @@ export default function JarvisHudOverlays() {
               }}
             >
               Connect <strong>Claude</strong>, <strong>OpenAI</strong>, or{" "}
-              <strong>Google Gemini</strong>. Claude powers high-quality text reasoning;
-              realtime voice still requires OpenAI or Gemini.
+              <strong>Google Gemini</strong>. Claude voice uses on-device speech;
+              OpenAI and Gemini support native realtime voice.
             </div>
 
             {/* Anthropic Claude API Key */}
             <div style={{ display: "grid", gap: 5 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "var(--font-mono)", fontSize: 9.5, letterSpacing: "0.14em", color: "rgba(240,237,232,0.7)" }}>
-                <span>ANTHROPIC CLAUDE API KEY (TEXT REASONING)</span>
+                <span>ANTHROPIC CLAUDE API KEY (LOCAL SPEECH)</span>
                 {aiProviders.hasAnthropicKey && (
                   <span style={{ color: GREEN }}>✓ {aiProviders.anthropicKeyMasked || "CONFIGURED"}</span>
                 )}
@@ -2125,7 +2125,7 @@ export default function JarvisHudOverlays() {
                   color: "rgba(240,237,232,0.7)",
                 }}
               >
-                <span>OPENAI API KEY (REALTIME VOICE · GPT-4O VISION · TOOLS)</span>
+                <span>OPENAI API KEY (REALTIME VOICE · VISION · TOOLS)</span>
                 {aiProviders.hasOpenaiKey && (
                   <span style={{ color: GREEN }}>
                     ✓ {aiProviders.openaiKeyMasked || "CONFIGURED"}
@@ -2168,7 +2168,7 @@ export default function JarvisHudOverlays() {
                   color: "rgba(240,237,232,0.7)",
                 }}
               >
-                <span>GOOGLE GEMINI API KEY (OPTIONAL IF OPENAI SET)</span>
+                <span>GOOGLE GEMINI API KEY (OPTIONAL)</span>
                 {aiProviders.hasGeminiKey && (
                   <span style={{ color: GREEN }}>
                     ✓ {aiProviders.geminiKeyMasked || "CONFIGURED"}
@@ -2230,7 +2230,7 @@ export default function JarvisHudOverlays() {
                   }}
                 >
                   <option value="auto">AUTO (Cloud Failover)</option>
-                  <option value="anthropic">CLAUDE PRIMARY (TEXT)</option>
+                  <option value="anthropic">CLAUDE (LOCAL SPEECH)</option>
                   <option value="openai">OPENAI PRIMARY</option>
                   <option value="gemini">GEMINI PRIMARY</option>
                 </select>

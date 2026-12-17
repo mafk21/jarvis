@@ -31,7 +31,7 @@ It is source-available for personal, non-commercial use and runs on **Windows, m
 
 Everything below exists in this repository. Paths point at the code.
 
-- **Voice, text, and vision.** Realtime voice sessions with Gemini or OpenAI (`core/openai_live.py`, `main.py`), local speech-to-text and text-to-speech options (`core/stt.py`, `core/tts.py`), an optional "Hey Jarvis" wake word (`core/wake_word.py`), and screen understanding (`actions/screen_processor.py`).
+- **Voice, text, and vision.** Native realtime voice with Gemini or OpenAI, hands-free Claude conversations with on-device speech, separate offline speech options, an optional "Hey Jarvis" wake word (`core/wake_word.py`), and screen understanding (`actions/screen_processor.py`).
 - **Computer control.** Apps, browser, files, shell, clipboard, keyboard and mouse, and accessibility-based control of apps without an API (`actions/`, `core/native_accessibility.py`).
 - **Layered memory.** Profile, preference, project, lesson, and episode layers in local SQLite with ranked recall and recency decay (`core/recall.py`, `memory/`), plus optional screen memory (`core/screen_memory.py`).
 - **Long-running tasks.** Durable tasks that survive restarts and finish only when an observable condition is met, with notifications (`core/long_tasks.py`, `actions/long_task.py`).
@@ -51,9 +51,17 @@ Before installing JARVIS, make sure you have:
 - **An internet connection** for the initial Python dependencies and Playwright browser download.
 - **At least 2 GB of free disk space.** Keep 5 GB free for a more comfortable installation; local Ollama models require additional space.
 - **A microphone and speakers/headphones** for voice features. Text input can be used without them.
-- **At least one supported AI provider** configured during onboarding: Anthropic Claude for text reasoning, Gemini or OpenAI for realtime voice and multimodal sessions, or a supported local model.
+- **At least one supported AI provider** configured during onboarding: Gemini or OpenAI for native realtime voice, Claude for turn-by-turn voice using on-device speech, or a supported local model.
 
 You do **not** need Microsoft Visual C++ Build Tools when using the supported Python 3.12 installation.
+
+### Voice providers
+
+- **Gemini** uses Gemini Live as before.
+- **OpenAI** uses the Realtime API with `gpt-realtime-2.1-mini` by default. Your API project needs access to Realtime; the free API tier is not supported. If Realtime is unavailable or you configure a compatible endpoint, Jarvis can use that same endpoint for Chat Completions with on-device speech. That path requires model lookup and Chat Completions support for your chosen text model; it does not call a cloud speech API.
+- **Claude** uses a Claude API key and the configured Messages model. Voice is turn-by-turn: Jarvis transcribes what you say on your computer, sends the text to Claude, and speaks the reply with an installed OS voice. You do not need a Gemini or OpenAI key. Select Claude explicitly in the AI provider settings if more than one provider is configured.
+
+For Claude voice or the OpenAI text fallback, install `faster-whisper` in Jarvis's Python environment (`python -m pip install faster-whisper`). The first launch of this mode downloads the multilingual Whisper `base` weights. Windows uses installed desktop speech voices (System.Speech); macOS uses `say`; Linux uses `espeak-ng` or `espeak`. Install an Arabic voice to hear Arabic replies (on macOS, install Maged). If short Arabic commands are misdetected, you can set the `JARVIS_SPEECH_LANGUAGE` environment variable to `ar` before launching Jarvis. Leave it unset for automatic language detection. If the needed language voice is missing, the reply stays in the transcript and Jarvis reports the speech error. Voice identity, speed, and language quality depend on your device and are not identical to Gemini Live.
 
 ## Quick Start
 

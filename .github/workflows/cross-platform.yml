@@ -68,7 +68,7 @@ jobs:
       - name: Compile application modules
         run: python -m compileall -q main.py ui.py install_jarvis.py core actions memory plugins dashboard auth smart_home marketplace
       - name: Platform, startup, security, and desktop routing regressions
-        run: python -m pytest tests/test_cross_platform_runtime.py tests/test_device_management.py tests/test_startup_config_contract.py tests/test_security_vault_portals.py tests/test_companion_os_voice_parity.py -q --disable-warnings
+        run: python -m pytest tests/test_cross_platform_runtime.py tests/test_device_management.py tests/test_startup_config_contract.py tests/test_security_vault_portals.py tests/test_companion_os_voice_parity.py tests/test_voice_provider_parity.py tests/test_openai_universal_compatibility.py -q --disable-warnings
   full-suite:
     # Runs every test, not only the five regression files above. Advisory until it has been green on a clean runner.
     runs-on: ubuntu-latest

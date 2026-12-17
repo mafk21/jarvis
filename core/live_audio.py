@@ -339,6 +339,9 @@ class LiveAudioMixin:
         try:
             while True:
                 async for response in self.session.receive():
+                    notice = getattr(response, "notice", "")
+                    if notice:
+                        self.ui.write_log(f"SYS: {notice}")
 
                     # ── Session resumption ───────────────────────────────────
                     # The server sends this periodically. `resumable` goes false
@@ -399,7 +402,7 @@ class LiveAudioMixin:
                         # separate turn_complete for the cancelled turn!
                         if getattr(sc, "interrupted", False):
                             if not self._interrupted:
-                                self.interrupt()
+                                self.interrupt(cancel_provider=False)
                             self._interrupted = False
                             in_buf = []
                             out_buf = []
@@ -532,7 +535,7 @@ class LiveAudioMixin:
 
                     if response.tool_call:
                         self._interrupted = False
-                        _keep_task(asyncio.create_task(self._dispatch_tool_call(response.tool_call)))
+                        _keep_task(asyncio.create_task(self._dispatch_tool_call(response.tool_call, session=self.session)))
         except Exception as e:
             print(f"[JARVIS] ❌ Recv: {e}")
             traceback.print_exc()
@@ -697,6 +700,9 @@ class LiveAudioMixin:
 
                 try:
                     await asyncio.to_thread(stream.write, bytes(batch))
+                    observe_playback = getattr(self.session, "note_playback", None)
+                    if callable(observe_playback) and not self._abort_playback.is_set():
+                        observe_playback(len(batch))
                 except (RuntimeError, asyncio.CancelledError):
                     break   # executor shutting down — exit cleanly
                 if self._abort_playback.is_set():

@@ -139,14 +139,26 @@ def get_api_key() -> str | None:
     return get_gemini_key()
 
 
+def _openai_api_key(data: dict) -> str:
+    saved = str(data.get("openai_api_key") or "").strip()
+    if saved.startswith("sk-ant-"):
+        saved = ""  # Older first-run desktop window wrote Claude keys in this slot.
+    env_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    return saved or (env_key if not env_key.startswith("sk-ant-") else "")
+
+
+def _anthropic_api_key(data: dict) -> str:
+    legacy = str(data.get("openai_api_key") or "").strip()
+    return str(data.get("anthropic_api_key") or os.environ.get("ANTHROPIC_API_KEY")
+               or (legacy if legacy.startswith("sk-ant-") else "")).strip()
+
+
 def get_openai_key() -> str | None:
-    val = (load_api_keys().get("openai_api_key") or os.environ.get("OPENAI_API_KEY") or "").strip()
-    return val or None
+    return _openai_api_key(load_api_keys()) or None
 
 
 def get_anthropic_key() -> str | None:
-    val = (load_api_keys().get("anthropic_api_key") or os.environ.get("ANTHROPIC_API_KEY") or "").strip()
-    return val or None
+    return _anthropic_api_key(load_api_keys()) or None
 
 
 def is_configured() -> bool:
@@ -729,7 +741,11 @@ def get_pause_enabled() -> bool:
 PROVIDERS = ("auto", "gemini", "openai", "anthropic", "local", "ollama", "lmstudio")
 
 def get_provider() -> str:
-    v = str(load_api_keys().get("provider", "auto")).strip().lower()
+    data = load_api_keys()
+    v = str(data.get("provider", "auto")).strip().lower()
+    if (v == "openai" and str(data.get("openai_api_key") or "").startswith("sk-ant-")
+            and not _openai_api_key(data)):
+        return "anthropic"
     return v if v in PROVIDERS else "auto"
 
 def save_provider(name: str) -> None:
@@ -742,14 +758,34 @@ def get_offline_fallback_enabled() -> bool:
 def save_offline_fallback_enabled(enabled: bool) -> None:
     _save_flag("offline_fallback", bool(enabled))
 
+OPENAI_REALTIME_DEFAULT = "gpt-realtime-2.1-mini"
+
+
+def normalize_openai_realtime_model(model: str | None) -> str:
+    model = (model or "").strip()
+    if not model or model.startswith(("gpt-4o-realtime-preview", "gpt-4o-mini-realtime-preview")):
+        return OPENAI_REALTIME_DEFAULT
+    return model
+
+
+def provider_for_api_key(key: str) -> str:
+    """Identify provider for the single-key onboarding fields."""
+    key = key.strip()
+    if key.startswith("sk-ant-"):
+        return "anthropic"
+    if key.startswith("sk-"):
+        return "openai"
+    return "gemini"
+
+
 def get_openai_cfg() -> dict:
     cfg = load_api_keys()
-    api_k = str(cfg.get("openai_api_key") or os.environ.get("OPENAI_API_KEY") or "").strip()
+    api_k = _openai_api_key(cfg)
     return {
         "api_key":        api_k,
         "base_url":       str(cfg.get("openai_base_url", "https://api.openai.com/v1") or "https://api.openai.com/v1").rstrip("/"),
         "model":          str(cfg.get("openai_model", "gpt-4o") or "gpt-4o").strip(),
-        "realtime_model": str(cfg.get("openai_realtime_model", "gpt-4o-realtime-preview") or "gpt-4o-realtime-preview").strip(),
+        "realtime_model": normalize_openai_realtime_model(str(cfg.get("openai_realtime_model") or "")),
     }
 
 
@@ -767,7 +803,7 @@ def save_openai_cfg(
     if model is not None:
         cur["model"] = str(model or "gpt-4o").strip()
     if realtime_model is not None:
-        cur["realtime_model"] = str(realtime_model or "gpt-4o-realtime-preview").strip()
+        cur["realtime_model"] = normalize_openai_realtime_model(realtime_model)
     ensure_config_dir()
     data = load_api_keys()
     data["openai_api_key"] = cur["api_key"]
@@ -782,7 +818,7 @@ def save_openai_cfg(
 def get_anthropic_cfg() -> dict:
     cfg = load_api_keys()
     return {
-        "api_key": str(cfg.get("anthropic_api_key") or os.environ.get("ANTHROPIC_API_KEY") or "").strip(),
+        "api_key": _anthropic_api_key(cfg),
         "model": str(cfg.get("anthropic_model", "claude-sonnet-4-5") or "claude-sonnet-4-5").strip(),
     }
 
@@ -801,33 +837,22 @@ def save_anthropic_cfg(api_key: str = None, model: str = None) -> None:
 
 
 def resolve_cloud_engine(skip_engine: str = "") -> str:
-    """Choose 'openai' or 'gemini' based on provider preference and configured keys."""
-    pref = get_provider()
-    gkey = get_gemini_key()
-    okey = get_openai_key()
-    has_g = bool(gkey and len(gkey) > 15) and skip_engine != "gemini"
-    has_o = bool(okey and len(okey) > 15) and skip_engine != "openai"
+    """Keep explicit OpenAI/Claude voice pinned, including on failure.
 
-    if pref == "openai":
-        if has_o:
-            return "openai"
-        if has_g:
-            return "gemini"
-    elif pref == "gemini":
-        if has_g:
-            return "gemini"
-        if has_o:
-            return "openai"
-    else:
-        # 'auto' — use Gemini first when present, else OpenAI, with full failover
-        if has_g:
-            return "gemini"
-        if has_o:
-            return "openai"
-    # If skip_engine filtered out the only configured key, still return what exists
-    if okey and len(okey) > 15 and not (gkey and len(gkey) > 15):
-        return "openai"
-    return "gemini"
+    Preserve Gemini-first auto routing, with Claude when neither other key is present.
+    An explicit Gemini selection keeps its existing Gemini/OpenAI fallback.
+    """
+    pref = get_provider()
+    if pref in {"openai", "anthropic"}:
+        return pref
+    available = {
+        "gemini": len(get_gemini_key() or "") > 15,
+        "openai": len(get_openai_key() or "") > 15,
+        "anthropic": len(get_anthropic_key() or "") > 15,
+    }
+    order = ("gemini", "openai") if pref == "gemini" else ("gemini", "openai", "anthropic")
+    return next((name for name in order if available[name] and name != skip_engine),
+                next((name for name in order if available[name]), "gemini"))
 
 def get_local_llm_cfg() -> dict:
     cfg = load_api_keys()
