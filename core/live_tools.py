@@ -354,6 +354,7 @@ class LiveToolsMixin:
 
     async def _tool_screen_process(self, fc, name: str, args: dict, loop, result):
         import time as _t_mod
+        source_session = self.session
         _now = _t_mod.monotonic()
         _cooldown = 4.0  # seconds — covers echo window after speaking ends
         if self._vision_busy or (_now - self._vision_last_time) < _cooldown:
@@ -397,6 +398,8 @@ class LiveToolsMixin:
                     _stall = "screen"
             elif angle == "camera":
                 img_b, mime_t = await loop.run_in_executor(None, _capture_camera)
+                if self.session is not source_session:
+                    return "Voice session changed. The captured frame was discarded."
                 self.ui.start_camera_stream()
                 self._vision_cam_active = True
                 print(f"[Vision] 📷 Camera: {len(img_b):,} bytes")
@@ -405,6 +408,8 @@ class LiveToolsMixin:
                 img_b, mime_t = await loop.run_in_executor(None, _capture_screen)
                 print(f"[Vision] 🖥️  Screen: {len(img_b):,} bytes")
                 _stall = "screen"
+            if self.session is not source_session:
+                return "Voice session changed. The captured frame was discarded."
             self._pending_vision = (img_b, mime_t, user_text, angle)
             # The image is attached to this same exchange, so there is
             # nothing to stall for and nothing to announce. Asking for an
@@ -526,7 +531,7 @@ class LiveToolsMixin:
         return result
 
 
-    async def _dispatch_tool_call(self, tool_call) -> None:
+    async def _dispatch_tool_call(self, tool_call, *, session=None) -> None:
         """Execute single or multi-tool batches concurrently off the receive loop.
 
         Running this in its own task ensures `NON_BLOCKING` tools never stall
@@ -534,8 +539,9 @@ class LiveToolsMixin:
         and `asyncio.gather` executes multi-tool batches in parallel (`max`
         latency instead of `sum` latency).
         """
+        session = self.session if session is None else session
         fcs = list(getattr(tool_call, "function_calls", None) or [])
-        if not fcs:
+        if not fcs or session is None or self.session is not session:
             return
         try:
             with self._session_recycler.track_tool():
@@ -547,11 +553,10 @@ class LiveToolsMixin:
                     fn_responses = list(
                         await asyncio.gather(*(self._execute_tool(fc) for fc in fcs))
                     )
-                if self.session:
-                    await self.session.send_tool_response(
-                        function_responses=fn_responses
-                    )
-                    await self._flush_pending_vision()
+                if self.session is session:
+                    await session.send_tool_response(function_responses=fn_responses)
+                    if self.session is session:
+                        await self._flush_pending_vision()
         except Exception as e:
             print(f"[JARVIS] ⚠️ Tool batch dispatch error ({type(e).__name__})")
             traceback.print_exc()

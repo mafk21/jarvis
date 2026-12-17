@@ -237,18 +237,7 @@ def _get_api_key() -> str:
 def _get_openai_key() -> str:
     try:
         from memory.config_manager import get_openai_key
-        key = get_openai_key()
-        if key:
-            return key
-    except Exception:
-        pass
-    try:
-        with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
-            raw = str(json.load(f).get("openai_api_key") or "")
-        if raw.startswith("enc:v1:"):
-            from core.security_vault import decrypt_secret
-            return decrypt_secret(raw)
-        return raw
+        return get_openai_key() or ""
     except Exception:
         return ""
 
@@ -907,22 +896,32 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
             print(f"[MultiChannel] Webhook disabled: {e}")
 
         while True:
+            active_engine = "gemini"
+            pref = "auto"
+            _resumed_with = False
+            live_model = ""
             try:
                 print("[JARVIS] Connecting...")
                 if not self._proactive_recycle_pending:
                     self.ui.set_state("THINKING")
-                # Pick active cloud engine ('gemini' or 'openai') based on user
-                # provider preference and configured keys, with automatic failover.
+                # Pick the configured voice provider. Explicit OpenAI and Claude
+                # never fail over to a different provider.
                 global LIVE_MODEL
                 _forced_eng = getattr(self, "_force_engine_once", "")
                 self._force_engine_once = ""
-                active_engine = _forced_eng or _resolve_live_engine()
+                from memory.config_manager import get_provider
+                pref = get_provider()
+                resolved_engine = _resolve_live_engine()
+                active_engine = resolved_engine if pref in {"openai", "anthropic"} else (_forced_eng or resolved_engine)
                 self._active_engine = active_engine
 
                 _resumed_with = self._resume_handle is not None and active_engine == "gemini"
                 if active_engine == "openai":
                     from memory.config_manager import get_openai_cfg
-                    live_model = get_openai_cfg().get("realtime_model") or "gpt-4o-realtime-preview"
+                    live_model = get_openai_cfg()["realtime_model"]
+                elif active_engine == "anthropic":
+                    from memory.config_manager import get_anthropic_cfg
+                    live_model = get_anthropic_cfg()["model"]
                 else:
                     live_model = _gemini.live_model()
                 LIVE_MODEL = live_model
@@ -937,6 +936,10 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                         voice=get_voice(),
                         persona=get_persona(),
                     )
+                elif active_engine == "anthropic":
+                    from core.local_speech_live import connect_anthropic_live
+                    print("[JARVIS] Live engine: Claude with on-device speech")
+                    live_cm = connect_anthropic_live(live_config=config)
                 else:
                     print("[JARVIS] Live engine: Gemini")
                     # Fresh client on every reconnect — avoids stale HTTP session state.
@@ -956,9 +959,12 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                     live_cm as session,
                     asyncio.TaskGroup() as tg,
                 ):
-                    if active_engine == "openai" and getattr(session, "model", None):
+                    if active_engine != "gemini" and getattr(session, "model", None):
                         LIVE_MODEL = session.model
                         live_model = session.model
+                        if getattr(session, "engine", "").endswith("-local-speech"):
+                            label = "Claude" if active_engine == "anthropic" else "OpenAI"
+                            self.ui.write_log(f"SYS: {label} connected with on-device speech (turn-by-turn).")
                     self.session          = session
                     self.audio_in_queue   = asyncio.Queue()
                     # 1024-sample mic blocks @16 kHz = 64 ms each, so 64 blocks
@@ -1136,7 +1142,10 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                 else:
                     # Keep the console concise; the complete redacted traceback is
                     # available in the diagnostic log for support and debugging.
-                    print(f"[JARVIS] Connection error ({type(e).__name__}): {err_str[:240]}")
+                    if active_engine == "gemini":
+                        print(f"[JARVIS] Connection error ({type(e).__name__}): {err_str[:240]}")
+                    else:
+                        print(f"[JARVIS] Voice connection error ({type(e).__name__})")
 
                 # Out of quota, or this model is not available to this key —
                 # step down the ladder and reconnect straight away. If Gemini
@@ -1201,10 +1210,13 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                     self._conn_backoff = 1
                     continue
 
+                if getattr(self, "_active_engine", "gemini") != "gemini" and not _looks_like_network:
+                    self.ui.write_log("ERR: Voice not connected. Check provider access and local speech setup.")
+
                 # Turn-taking / media / thinking knobs rejected by the server
                 # (preview API drift) — drop them first, because they are the
                 # newest fields and the cheapest to lose.
-                if self._tuned_live and (
+                if active_engine == "gemini" and self._tuned_live and (
                     "INVALID_ARGUMENT" in err_str
                     or "1007" in err_str
                     or "Unknown name" in err_str
@@ -1218,7 +1230,7 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
 
                 # Proactive audio rejected by the server (preview API drift) —
                 # drop it and reconnect with the plain config.
-                if self._enhanced_live and (
+                if active_engine == "gemini" and self._enhanced_live and (
                     "INVALID_ARGUMENT" in err_str
                     or "1007" in err_str
                     or "proactiv" in err_low
@@ -1232,7 +1244,7 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                     continue
 
                 # Tool `behavior` or unsupported voice rejected on a fallback model
-                if not self._strip_tool_behavior and (
+                if active_engine == "gemini" and not self._strip_tool_behavior and (
                     "INVALID_ARGUMENT" in err_str
                     or "1007" in err_str
                     or "behavior" in err_low
@@ -1252,7 +1264,7 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                 # Persistent handshake rejection (1007 / 1008 / INVALID_ARGUMENT)
                 # even on stripped config: step down to the next Live model rung
                 # instead of falsely blaming the user's API key!
-                if "1007" in err_str or "1008" in err_str or "INVALID_ARGUMENT" in err_str:
+                if active_engine == "gemini" and ("1007" in err_str or "1008" in err_str or "INVALID_ARGUMENT" in err_str):
                     _gemini._cool(live_model, 1800)
                     nxt = _gemini.live_model()
                     if nxt != live_model:
@@ -1271,7 +1283,7 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                     # Phase 2.1 — offer local LLM instead of just backing off
                     try:
                         from memory.config_manager import get_offline_fallback_enabled as _gofe
-                        if _gofe():
+                        if _gofe() and get_provider() not in {"openai", "anthropic"}:
                             try:
                                 self.ui.set_offline(True, "no cloud — trying local LLM")
                             except Exception:

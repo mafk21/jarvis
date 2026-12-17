@@ -178,7 +178,7 @@ class WindowOverlaysMixin:
             return False
         try:
             d = json.loads(API_FILE.read_text(encoding="utf-8"))
-            has_k = bool(d.get("gemini_api_key")) or bool(d.get("openai_api_key"))
+            has_k = any(d.get(f"{provider}_api_key") for provider in ("gemini", "openai", "anthropic"))
             return has_k and bool(d.get("os_system"))
         except Exception:
             return False
@@ -198,20 +198,16 @@ class WindowOverlaysMixin:
 
     def _on_setup_done(self, key: str, os_name: str):
         os.makedirs(CONFIG_DIR, exist_ok=True)
-        existing = _read_full_config()
+        from memory.config_manager import _write_config_text, load_api_keys, provider_for_api_key
+        from core.security_vault import encrypt_dict_secrets
+        existing = load_api_keys()
         clean_k = (key or "").strip()
         if clean_k:
-            if clean_k.startswith("sk-"):
-                existing["openai_api_key"] = clean_k
-                if not existing.get("gemini_api_key"):
-                    existing["provider"] = "openai"
-            else:
-                existing["gemini_api_key"] = clean_k
+            provider = provider_for_api_key(clean_k)
+            existing[f"{provider}_api_key"] = clean_k
+            existing["provider"] = provider
         existing["os_system"] = os_name
-        API_FILE.write_text(
-            json.dumps(existing, indent=4),
-            encoding="utf-8",
-        )
+        _write_config_text(json.dumps(encrypt_dict_secrets(existing), indent=4), encoding="utf-8")
         self._ready = True
         if self._overlay:
             self._overlay.hide()

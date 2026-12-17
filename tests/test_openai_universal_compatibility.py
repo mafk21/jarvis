@@ -3,7 +3,7 @@ End-to-end verification of universal OpenAI API key compatibility across:
   1. Config & AES-256-GCM Security Vault (`memory/config_manager.py`, `core/security_vault.py`)
   2. Multimodal One-Shot Brain (`core/openai_compat.py`, `core/gemini.py`, `core/provider.py`)
   3. All 60 JARVIS Tools + Vision + Search + Image Gen + Diagnostics (`actions/*`)
-  4. Full-Duplex OpenAI Realtime WebSocket & Universal REST Live Sessions (`core/openai_live.py`)
+  4. OpenAI Realtime GA WebSocket (`core/openai_live.py`)
   5. Male & Female Persona Voices + Instant Barge-In (`response.cancel`)
   6. 3D APEX HUD First-Run Setup & AI Engine Settings (`core/apex_bridge.py`)
 """
@@ -31,7 +31,6 @@ from core.openai_compat import (
 )
 from core.openai_live import (
     OpenAIRealtimeSession,
-    OpenAIRestLiveSession,
     upsample_pcm16_16k_to_24k,
 )
 from core.security_vault import decrypt_dict_secrets, encrypt_dict_secrets
@@ -50,6 +49,7 @@ def isolated_cfg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     gem._cached_key_mtime = 0.0
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     return cfg_file
 
 
@@ -71,14 +71,15 @@ def test_openai_only_gemini_only_and_dual_engine_config(isolated_cfg: Path) -> N
     assert cm.resolve_cloud_engine() == "openai"
 
     # Dual-engine configuration: 'auto' uses Gemini primary with OpenAI failover,
-    # while 'openai' pins OpenAI primary with Gemini failover.
+    # while 'openai' pins OpenAI, including if Realtime fails.
     cm.save_api_keys(("AI" + "zaSyTestGeminiKey1234567890abcdef"))
     assert cm.resolve_cloud_engine() == "gemini"
     assert cm.resolve_cloud_engine(skip_engine="gemini") == "openai"
 
     cm.save_provider("openai")
     assert cm.resolve_cloud_engine() == "openai"
-    assert cm.resolve_cloud_engine(skip_engine="openai") == "gemini"
+    assert cm.resolve_cloud_engine(skip_engine="openai") == "openai"
+    assert cm.get_openai_cfg()["realtime_model"] == "gpt-realtime-2.1-mini"
 
 
 def test_security_vault_encrypts_and_decrypts_openai_api_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -342,7 +343,7 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
     ws = _FakeWS()
     sess = OpenAIRealtimeSession(
         ws,
-        model="gpt-4o-realtime-preview",
+        model="gpt-realtime-2.1-mini",
         instructions="You are FRIDAY.",
         tool_decls=[
             {
@@ -354,20 +355,30 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
         voice="Aoede",
         persona="female",
     )
-    await sess.start()
+    start = asyncio.create_task(sess.start())
+    await asyncio.sleep(0)
+    assert not start.done()
+    await server_queue.put(json.dumps({"type": "session.updated"}))
+    await start
 
-    # Verify session.update configured Female voice ('shimmer'), pcm16, VAD, and tools
+    # Verify GA session.update configured Female voice ('shimmer'), PCM, VAD, and tools
     assert sent_frames[0]["type"] == "session.update"
-    assert sent_frames[0]["session"]["voice"] == "shimmer"
+    config = sent_frames[0]["session"]
+    assert config["type"] == "realtime"
+    assert config["output_modalities"] == ["audio"]
+    assert config["audio"]["output"]["voice"] == "shimmer"
+    assert config["audio"]["input"]["format"] == {"type": "audio/pcm", "rate": 24000}
+    assert config["audio"]["input"]["turn_detection"]["interrupt_response"] is True
     assert sent_frames[0]["session"]["tools"][0]["name"] == "system_status"
 
     # Stream 16kHz mic block -> upsampled 24kHz input_audio_buffer.append
     await sess.send_realtime_input(audio={"data": b"\x00\x01" * 1024})
     assert sent_frames[-1]["type"] == "input_audio_buffer.append"
+    assert len(base64.b64decode(sent_frames[-1]["audio"])) == 3072
 
     # Simulate server streaming transcript + audio + function call + completion
     pcm_chunk = b"\x10\x00" * 480
-    await server_queue.put(json.dumps({"type": "response.created"}))
+    await server_queue.put(json.dumps({"type": "response.created", "response": {"id": "r1"}}))
     await server_queue.put(
         json.dumps(
             {
@@ -381,7 +392,7 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
             {
                 "type": "response.done",
                 "response": {
-                    "status": "completed",
+                    "status": "completed", "id": "r1",
                     "output": [
                         {
                             "type": "function_call",
@@ -414,11 +425,11 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
     assert any(f.get("type") == "response.create" for f in sent_frames)
 
     # Simulate spoken answer + instant barge-in cancel
-    await server_queue.put(json.dumps({"type": "response.created"}))
+    await server_queue.put(json.dumps({"type": "response.created", "response": {"id": "r2"}}))
     await server_queue.put(
         json.dumps(
             {
-                "type": "response.audio_transcript.delta",
+                "type": "response.output_audio_transcript.delta", "response_id": "r2",
                 "delta": "CPU is at twelve percent.",
             }
         )
@@ -426,7 +437,8 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
     await server_queue.put(
         json.dumps(
             {
-                "type": "response.audio.delta",
+                "type": "response.output_audio.delta", "response_id": "r2",
+                "item_id": "audio1", "content_index": 0,
                 "delta": base64.b64encode(pcm_chunk).decode("ascii"),
             }
         )
@@ -438,125 +450,19 @@ async def test_openai_realtime_websocket_session_voice_tools_and_barge_in() -> N
     assert ev_audio.data == pcm_chunk
 
     # Trigger barge-in cancel while response is active
+    sess.note_playback(len(pcm_chunk) // 2)
     await sess.cancel_response()
-    assert sent_frames[-1]["type"] == "response.cancel"
+    assert sent_frames[-2] == {"type": "response.cancel", "response_id": "r2"}
+    assert sent_frames[-1] == {"type": "conversation.item.truncate", "item_id": "audio1",
+                               "content_index": 0, "audio_end_ms": 10}
+    assert (await rx_gen.__anext__()).server_content.interrupted
 
-    await sess.close()
-
-
-@pytest.mark.asyncio
-async def test_openai_rest_live_fallback_session_tools_and_tts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    call_count = {"n": 0}
-
-    class _FakeHttpResp:
-        status_code = 200
-        text = "ok"
-
-        def __init__(self, payload: dict[str, Any]):
-            self._payload = payload
-
-        def raise_for_status(self) -> None:
-            return None
-
-        def json(self) -> dict[str, Any]:
-            return self._payload
-
-    class _FakeAsyncClient:
-        def __init__(self, *a: Any, **kw: Any):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *e: Any):
-            return False
-
-        async def post(self, url: str, **kw: Any):
-            call_count["n"] += 1
-            if call_count["n"] == 1:
-                return _FakeHttpResp(
-                    {
-                        "choices": [
-                            {
-                                "message": {
-                                    "role": "assistant",
-                                    "tool_calls": [
-                                        {
-                                            "id": "call_abc",
-                                            "type": "function",
-                                            "function": {
-                                                "name": "get_weather",
-                                                "arguments": '{"city": "Riyadh"}',
-                                            },
-                                        }
-                                    ],
-                                }
-                            }
-                        ]
-                    }
-                )
-            return _FakeHttpResp(
-                {
-                    "choices": [
-                        {
-                            "message": {
-                                "role": "assistant",
-                                "content": "It is 29 degrees and clear in Riyadh.",
-                            }
-                        }
-                    ]
-                }
-            )
-
-    import core.openai_live as ol_mod
-
-    monkeypatch.setattr(ol_mod.httpx, "AsyncClient", _FakeAsyncClient)
-    monkeypatch.setattr(ol_mod, "openai_tts_pcm24k", lambda *_a, **_k: b"\x05\x00" * 960)
-
-    sess = OpenAIRestLiveSession(
-        api_key=("s" + "k-proj-restFallbackKey1234567890"),
-        base_url="https://api.openai.com/v1",
-        model="gpt-4o",
-        instructions="You are JARVIS.",
-        tool_decls=[
-            {
-                "name": "get_weather",
-                "description": "Weather lookup",
-                "parameters": {
-                    "type": "OBJECT",
-                    "properties": {"city": {"type": "STRING"}},
-                },
-            }
-        ],
-        voice="Charon",
-        persona="male",
-    )
-    await sess.start()
-    await sess.send_client_content(
-        turns={"role": "user", "parts": [{"text": "Weather in Riyadh?"}]},
-        turn_complete=True,
-    )
-
-    rx = sess.receive()
-    ev1 = await asyncio.wait_for(rx.__anext__(), timeout=3.0)
-    assert ev1.tool_call.function_calls[0].name == "get_weather"
-    assert ev1.tool_call.function_calls[0].args == {"city": "Riyadh"}
-
-    class _FR:
-        id = "call_abc"
-        response = {"result": "29C clear"}
-
-    await sess.send_tool_response([_FR()])
-
-    ev_txt = await asyncio.wait_for(rx.__anext__(), timeout=3.0)
-    assert "29 degrees" in ev_txt.server_content.output_transcription.text
-    ev_pcm = await asyncio.wait_for(rx.__anext__(), timeout=3.0)
-    assert len(ev_pcm.data) == 1920
-    ev_done = await asyncio.wait_for(rx.__anext__(), timeout=3.0)
-    assert ev_done.server_content.turn_complete is True
-
+    # Stale cancelled audio is ignored. The first new answer is not discarded.
+    for rid, item in (("r2", "audio1"), ("r3", "audio2")):
+        await server_queue.put(json.dumps({"type": "response.output_audio.delta",
+            "response_id": rid, "item_id": item, "content_index": 0,
+            "delta": base64.b64encode(pcm_chunk).decode()}))
+    assert (await asyncio.wait_for(rx_gen.__anext__(), 1)).data == pcm_chunk
     await sess.close()
 
 

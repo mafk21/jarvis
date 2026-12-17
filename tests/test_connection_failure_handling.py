@@ -41,3 +41,14 @@ def test_terminal_traceback_is_replaced_by_diagnostic_logging():
     assert "traceback.print_exc" not in section
     assert "_write_connection_failure" in section
     assert "_connection_user_message" in section
+
+
+def test_diagnostic_engine_is_a_fixed_provider_label(monkeypatch, tmp_path):
+    log = tmp_path / "connection-errors.log"
+    monkeypatch.setattr(diagnostics, "LOG_PATH", log)
+    diagnostics.write_failure(ValueError("unused"), engine="anthropic")
+    diagnostics.write_failure(ValueError("unused"), engine="unexpected-test-value")
+    text = log.read_text(encoding="utf-8")
+    assert "engine=anthropic" in text
+    assert "engine=unknown" in text
+    assert "unexpected-test-value" not in text

@@ -350,10 +350,7 @@ class ApexHudBridge:
             "theme_custom": companions.get_theme_customization(),
             "provider": cfg.get_provider(),
             "last_route": __import__('core.provider',fromlist=['last_route']).last_route(),
-            "active_engine": (
-                "anthropic" if cfg.get_provider() == "anthropic" and len(akey) > 15
-                else cfg.resolve_cloud_engine()
-            ),
+            "active_engine": cfg.resolve_cloud_engine(),
             "has_gemini_key": bool(gkey and len(gkey) > 15),
             "has_openai_key": bool(okey and len(okey) > 15),
             "has_anthropic_key": bool(akey and len(akey) > 15),
@@ -362,7 +359,7 @@ class ApexHudBridge:
             "anthropic_key_masked": _mask_key(akey),
             "anthropic_model": acfg.get("model", "claude-sonnet-4-5"),
             "openai_model": ocfg.get("model", "gpt-4o"),
-            "openai_realtime_model": ocfg.get("realtime_model", "gpt-4o-realtime-preview"),
+            "openai_realtime_model": ocfg.get("realtime_model", cfg.OPENAI_REALTIME_DEFAULT),
             "openai_base_url": ocfg.get("base_url", "https://api.openai.com/v1"),
             "persona": cfg.get_persona(),
             "persona_chosen": self._is_persona_chosen(),
@@ -1061,15 +1058,21 @@ class ApexHudBridge:
 
             # Smart single-field routing (`sk-...` -> OpenAI, `AIza...` -> Gemini)
             if single_key and not g_key and not o_key and not a_key:
-                if single_key.startswith("sk-ant-"):
+                provider_hint = cfg.provider_for_api_key(single_key)
+                if provider_hint == "anthropic":
                     a_key = single_key
-                elif single_key.startswith("sk-"):
+                elif provider_hint == "openai":
                     o_key = single_key
                 else:
                     g_key = single_key
 
             cfg.ensure_config_dir()
             existing = cfg.load_api_keys()
+            legacy_key = str(existing.get("openai_api_key") or "")
+            if legacy_key.startswith("sk-ant-"):
+                if not existing.get("anthropic_api_key"):
+                    existing["anthropic_api_key"] = legacy_key
+                existing["openai_api_key"] = ""
             was_live = self._is_persona_chosen() and self._is_ready()
 
             if action == "save_api_key":
@@ -1139,11 +1142,7 @@ class ApexHudBridge:
                 cb = getattr(ui, "on_integrations_change", None)
                 if callable(cb):
                     threading.Thread(target=cb, daemon=True).start()
-            active_eng = (
-                "anthropic"
-                if cfg.get_provider() == "anthropic" and cfg.get_anthropic_key()
-                else cfg.resolve_cloud_engine()
-            )
+            active_eng = cfg.resolve_cloud_engine()
             self.push_log(f"SYS: AI engine configured — active backend: {active_eng.upper()}.")
             self._broadcast_threadsafe(self.snapshot())
             return {"ok": True, "active_engine": active_eng, "provider": cfg.get_provider()}

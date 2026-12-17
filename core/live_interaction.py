@@ -704,7 +704,7 @@ class LiveInteractionMixin:
         except Exception:
             pass
 
-    def interrupt(self) -> None:
+    def interrupt(self, *, cancel_provider: bool = True) -> None:
         """Stop JARVIS mid-speech: drain queued audio and open the mic immediately.
 
         Crucially, Gemini Live streams audio faster than real-time and often
@@ -754,7 +754,7 @@ class LiveInteractionMixin:
         _sess_obj = getattr(self, "session", None)
         _loop_obj = getattr(self, "_loop", None)
         _cancel_fn = getattr(_sess_obj, "cancel_response", None) if _sess_obj else None
-        if callable(_cancel_fn) and _loop_obj:
+        if cancel_provider and callable(_cancel_fn) and _loop_obj:
             try:
                 asyncio.run_coroutine_threadsafe(_cancel_fn(), _loop_obj)
             except Exception:
