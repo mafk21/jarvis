@@ -52,7 +52,15 @@ def write_failure(exc: BaseException, *, engine: str = "unknown") -> Path:
     # Exception messages from HTTP/WebSocket libraries can contain request URLs,
     # headers, or provider credentials. Do not persist that tainted text at all.
     # Frame metadata retains the useful debugging trail without values or locals.
-    safe_engine = engine if engine in {"gemini", "openai"} else "unknown"
+    # Copy a fixed label, not the config-derived value, into the diagnostic log.
+    if engine == "gemini":
+        safe_engine = "gemini"
+    elif engine == "openai":
+        safe_engine = "openai"
+    elif engine == "anthropic":
+        safe_engine = "anthropic"
+    else:
+        safe_engine = "unknown"
     safe_error = re.sub(r"[^A-Za-z0-9_]", "", type(exc).__name__)[:80] or "Exception"
     frames = traceback.extract_tb(exc.__traceback__)
     stack = "\n".join(

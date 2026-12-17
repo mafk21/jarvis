@@ -1142,7 +1142,10 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                 else:
                     # Keep the console concise; the complete redacted traceback is
                     # available in the diagnostic log for support and debugging.
-                    print(f"[JARVIS] Connection error ({type(e).__name__}): {err_str[:240]}")
+                    if active_engine == "gemini":
+                        print(f"[JARVIS] Connection error ({type(e).__name__}): {err_str[:240]}")
+                    else:
+                        print(f"[JARVIS] Voice connection error ({type(e).__name__})")
 
                 # Out of quota, or this model is not available to this key —
                 # step down the ladder and reconnect straight away. If Gemini
@@ -1208,7 +1211,7 @@ class JarvisLive(LiveInteractionMixin, LiveToolsMixin, LiveAudioMixin, LiveBackg
                     continue
 
                 if getattr(self, "_active_engine", "gemini") != "gemini" and not _looks_like_network:
-                    self.ui.write_log(f"ERR: Voice not connected: {err_str[:200]}")
+                    self.ui.write_log("ERR: Voice not connected. Check provider access and local speech setup.")
 
                 # Turn-taking / media / thinking knobs rejected by the server
                 # (preview API drift) — drop them first, because they are the

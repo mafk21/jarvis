@@ -843,8 +843,10 @@ def resolve_cloud_engine(skip_engine: str = "") -> str:
     An explicit Gemini selection keeps its existing Gemini/OpenAI fallback.
     """
     pref = get_provider()
-    if pref in {"openai", "anthropic"}:
-        return pref
+    if pref == "openai":
+        return "openai"
+    if pref == "anthropic":
+        return "anthropic"
     available = {
         "gemini": len(get_gemini_key() or "") > 15,
         "openai": len(get_openai_key() or "") > 15,
