@@ -13,9 +13,9 @@ jobs:
       github.repository == 'mafk21/jarvis' && github.event.number == 156 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'bench/windows-resources' &&
-      github.event.before == '44fd43e1a89f35e1b7d51bffd5acc1c93678529d'
+      github.event.before == '2eb20d3427587f74c757aeaf4ef0d628cd8e1dec'
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:

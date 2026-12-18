@@ -5,15 +5,12 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.parse import urlsplit
-from urllib.request import ProxyHandler, build_opener
 
 import psutil
 
@@ -87,45 +84,58 @@ def restore_window(pids):
     return False
 
 
-HUD_STATE_JS = """(() => {
-  const label = document.querySelector('[title^="Active 3D volumetric GPU particle count"]');
-  const match = /^(\\d+)K 3D$/.exec(label?.textContent?.trim() || '');
-  const canvases = document.querySelectorAll('canvas');
-  return { visible: document.visibilityState === 'visible', avatar_label_k: match ? Number(match[1]) : null,
-    canvases: canvases.length, nonempty_canvas: Array.from(canvases).some(c => c.width > 0 && c.height > 0) };
-})()"""
-LOOPBACK_OPENER = build_opener(ProxyHandler({}))
+HUD_PROBE_ACTION = '__jarvis_benchmark_surface'
+HUD_PROBE_JS = r"""(() => {
+  let previous = '', sentAt = 0;
+  function emit() {
+    const label = document.querySelector('[title^="Active 3D volumetric GPU particle count"]');
+    const match = /^(\d+)K 3D$/.exec(label?.textContent?.trim() || '');
+    const canvases = document.querySelectorAll('canvas');
+    const payload = JSON.stringify({action:'__jarvis_benchmark_surface',
+      visible:document.visibilityState==='visible', avatar_label_k:match? Number(match[1]):null,
+      canvases:canvases.length, nonempty_canvas:Array.from(canvases).some(c=>c.width>0&&c.height>0)});
+    const now = performance.now();
+    if (payload === previous && now - sentAt < 3000) return;
+    if (navigator.sendBeacon('/api/hud/action', new Blob([payload],{type:'application/json'}))) {
+      previous = payload;
+      sentAt = now;
+    }
+  }
+  document.addEventListener('visibilitychange', emit);
+  window.addEventListener('load', emit);
+  setInterval(emit, 500);
+})();"""
 
 
-def hud_probe(portfile):
-    # The isolated runner profile writes the devtools port; never connect to an
-    # external host or print target URLs, page text, CDP payloads or commands.
-    from websockets.exceptions import WebSocketException
-    from websockets.sync.client import connect
+def install_hud_probe(checkout):
+    # The real native browser loads a disposable copy of the existing HUD.
+    # Report only readiness scalars to that copy's loopback bridge, using normal
+    # app-mode flags and no remote debugging, cookies, page text or external sink.
+    index = checkout/'apex_ui'/'static_hud'/'index.html'
+    html = index.read_text(encoding='utf-8')
+    if html.count('</head>') != 1:
+        raise RuntimeError('Cannot install telemetry into exported HUD head')
+    index.write_text(html.replace('</head>', '<script>'+HUD_PROBE_JS+'</script></head>', 1), encoding='utf-8')
 
-    try:
-        port = int(portfile.read_text().splitlines()[0])
-        if not 0 < port < 65536:
-            return None
-        with LOOPBACK_OPENER.open(f'http://127.0.0.1:{port}/json/list', timeout=0.6) as req:
-            for target in json.load(req):
-                if target.get('type') != 'page':
-                    continue
-                page = urlsplit(target.get('url', ''))
-                if page.scheme != 'http' or page.hostname != '127.0.0.1' or page.path != '/':
-                    continue
-                addr = urlsplit(target.get('webSocketDebuggerUrl', ''))
-                if (addr.scheme != 'ws' or addr.hostname != '127.0.0.1' or addr.port != port
-                        or addr.username or addr.password
-                        or not re.fullmatch(r'/devtools/page/[a-fA-F0-9-]+', addr.path)):
-                    continue
-                with connect(f'ws://127.0.0.1:{port}{addr.path}', open_timeout=0.6, close_timeout=0.2) as ws:
-                    ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
-                                       'params': {'expression': HUD_STATE_JS, 'returnByValue': True}}))
-                    result = json.loads(ws.recv(timeout=0.6)).get('result', {}).get('result', {}).get('value')
-                    return result if isinstance(result, dict) else None
-    except (OSError, ValueError, IndexError, WebSocketException):
-        return None
+
+def validate_surface(body):
+    shown, count = body.get('visible'), body.get('canvases')
+    label, ready = body.get('avatar_label_k'), body.get('nonempty_canvas')
+    if (type(shown) is bool and type(ready) is bool and type(count) is int and 0 <= count <= 16
+            and (label is None or (type(label) is int and 1 <= label <= 512))):
+        return dict(visible=shown, canvases=count, avatar_label_k=label, nonempty_canvas=ready)
+    return None
+
+
+def readiness_failure(surface):
+    if not surface:
+        return 'no_telemetry'
+    if not surface['visible']:
+        return 'document_hidden'
+    if not surface['nonempty_canvas']:
+        return 'canvas_not_ready'
+    if not surface['avatar_label_k']:
+        return 'particle_label_missing'
     return None
 
 
@@ -167,24 +177,20 @@ def app(mode, window_state_path):
         print(f'BENCH|{event}', flush=True)
 
     connected, speech_go, speech_done = (threading.Event() for _ in range(3))
-    # Use the normal app-mode flags and clean isolated profile, adding only
-    # loopback diagnostic access for the outside observer on this disposable VM.
     from core import apex_bridge as apex
 
-    def launch_instrumented(url):
-        exe = apex._find_chromium_app_binary()
-        if not exe:
-            return False
-        profile = cfg.CONFIG_DIR / 'apex_hud_profile'
-        profile.mkdir(parents=True, exist_ok=True)
-        popen = getattr(subprocess, '_OrigPopen', subprocess.Popen)
-        popen([exe, f'--app={url}', '--new-window', '--window-size=1440,920',
-               f'--user-data-dir={profile}', '--no-first-run', '--no-default-browser-check',
-               '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'],
-              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
+    original_action = apex.ApexHudBridge.handle_action
 
-    apex.launch_app_window = launch_instrumented
+    def handle_benchmark_action(self, data):
+        if isinstance(data, dict) and data.get('action') == HUD_PROBE_ACTION:
+            sample = validate_surface(data)
+            if sample is None:
+                return {'ok': False}
+            self._benchmark_surface = (time.monotonic(), sample)
+            return {'ok': True}
+        return original_action(self, data)
+
+    apex.ApexHudBridge.handle_action = handle_benchmark_action
     main.update_manager.start_startup_check = lambda **_: None
     main.get_brief_enabled = lambda: False
     main.start_webhook = lambda: 'disabled for benchmark'
@@ -275,12 +281,14 @@ def app(mode, window_state_path):
         start = time.monotonic()
         state = 'wait_open'
         since = start
+        previous_surface_stamp = None
 
         def change(new):
             nonlocal state, since
             state, since = new, time.monotonic()
 
         def tick():
+            nonlocal previous_surface_stamp
             now = time.monotonic()
             bridge = self._apex_bridge
             if now - start > 175:
@@ -297,17 +305,31 @@ def app(mode, window_state_path):
             try:
                 window = json.loads(Path(window_state_path).read_text())
                 visible, minimized = window['window']
-                surface = window.get('surface') or {}
             except (OSError, ValueError):
+                return
+            stamp, latest_surface = getattr(bridge, '_benchmark_surface', (None, None))
+            if stamp is not None and stamp != previous_surface_stamp:
+                mark('surface|' + json.dumps(latest_surface, separators=(',', ':')))
+                previous_surface_stamp = stamp
+            surface = latest_surface if stamp is not None and now - stamp < 8 else None
+            if state == 'wait_open' and now - start > 50:
+                mark('invalid_native_hud_not_ready')
+                self._app.exit(1)
+                timer.stop()
                 return
             if state == 'wait_open' and connected.is_set() and bridge._had_ws_client and bridge._clients and visible:
                 change('settle_open')
-            elif state == 'settle_open' and now - since > 9:
-                if visible and bridge._clients and surface.get('visible') and surface.get('avatar_label_k'):
+            elif state == 'settle_open':
+                if not visible or not bridge._clients:
+                    change('wait_open')
+                elif now - since > 9 and readiness_failure(surface) is None:
                     mark('idle_open')
                     change('idle_open')
-                else:
-                    change('wait_open')
+                elif now - since > 24:
+                    mark('invalid_open_probe_' + (readiness_failure(surface) or 'unknown'))
+                    self._app.exit(1)
+                    timer.stop()
+                    return
             elif state in ('idle_open', 'voice') and (not visible or not bridge._clients):
                 mark('invalid_hud_lost_during_' + state)
                 self._app.exit(1)
@@ -341,12 +363,12 @@ def app(mode, window_state_path):
                 change('wait_restore')
                 self.exit_background_mode()
             elif state == 'wait_restore' and visible and not minimized and bridge._clients and (
-                surface.get('visible') and surface.get('avatar_label_k') and surface.get('nonempty_canvas')
+                readiness_failure(surface) is None
             ):
                 mark('hud_present_after_restore')
                 change('settle_restored')
             elif state == 'settle_restored' and now - since > 4:
-                if visible and not minimized and bridge._clients and surface.get('nonempty_canvas'):
+                if visible and not minimized and bridge._clients and readiness_failure(surface) is None:
                     mark('idle_restored')
                     change('idle_restored')
                 else:
@@ -402,14 +424,15 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
         checkout = Path(work) / 'jarvis'
         shutil.copytree(root, checkout, ignore=shutil.ignore_patterns('.git', '__pycache__'))
         shutil.copyfile(__file__, checkout/'tools'/'benchmark_windows.py')
+        install_hud_probe(checkout)
         logfile = Path(work) / 'child.log'
         statefile = Path(work) / 'window.json'
         last_window_state = None
-        next_window_poll = next_probe = 0.0
+        next_window_poll = 0.0
+        surface_at = -100.0
         surface = None
         restore_started = None
         restore_sent = False
-        portfile = checkout/'config'/'apex_hud_profile'/'DevToolsActivePort'
         with logfile.open('wb') as output, logfile.open('rb') as incoming:
             command = [sys.executable, '-u', str(checkout/'tools'/'benchmark_windows.py'),
                        'app', mode, str(statefile)]
@@ -431,6 +454,13 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                 for line in lines:
                     if line.startswith(b'BENCH|'):
                         event = line.decode('ascii', 'replace').strip().split('|', 1)[1]
+                        if event.startswith('surface|'):
+                            try:
+                                surface = validate_surface(json.loads(event[8:]))
+                                surface_at = now
+                            except (ValueError, AttributeError):
+                                surface = None
+                            continue
                         report('event', **trial, mode=mode, milestone=event)
                         if event in ('idle_open', 'idle_hidden', 'voice', 'transition', 'idle_restored', 'restore_request'):
                             phase = event
@@ -453,15 +483,12 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                     break
                 known.update(processes)
                 pids = {proc.pid for proc in processes if proc != root}
-                if now >= next_probe:
-                    next_probe = now + 1.0
-                    surface = hud_probe(portfile)
                 if now >= next_window_poll:
                     next_window_poll = now + 0.5
                     try:
                         if restore_started is not None and not restore_sent:
                             restore_sent = restore_window(pids)
-                        state = {'window': browser_state(pids), 'surface': surface}
+                        state = {'window': browser_state(pids)}
                         if state != last_window_state:
                             statefile.write_text(json.dumps(state))
                             last_window_state = state
@@ -486,7 +513,8 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                     except psutil.Error:
                         pass
                 if phase in ('idle_open', 'idle_hidden', 'voice', 'idle_restored') and phase == old_phase and counts:
-                    samples.setdefault(phase, []).append((now-last, cpu, rss, uss, len(counts), group, surface))
+                    samples.setdefault(phase, []).append((now-last, cpu, rss, uss, len(counts), group,
+                                                           surface if now - surface_at < 8 else None))
                 prev, last = counts, now
                 time.sleep(0.15)
             for proc in sorted(known, key=lambda p: p == root):
@@ -534,14 +562,15 @@ def compare(baseline, old_candidate):
         return False
     builds = [('baseline', baseline), ('pr157', old_candidate), ('candidate', ROOT)]
     blocks = [('gemini', 'male'), ('claude', 'female'), ('gemini', 'female'), ('claude', 'male')]
-    ok = True
     for rep, (mode, persona) in enumerate(blocks):
         order = builds[rep % 3:] + builds[:rep % 3]
         if rep == 3:
             order.reverse()
         for build, root in order:
-            ok = measure(mode, root=root, build=build, repetition=rep+1, persona=persona) and ok
-    return ok
+            if not measure(mode, root=root, build=build, repetition=rep+1, persona=persona):
+                report('stopped_after_invalid_trial', build=build, mode=mode, persona=persona)
+                return False
+    return True
 
 
 if __name__ == '__main__':
