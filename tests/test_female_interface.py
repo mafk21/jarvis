@@ -12,15 +12,18 @@ class FemaleInterfaceTests(unittest.TestCase):
         for rejected in ('SphereGeometry','sculpture()', 'ShaderMaterial','Canvas'):
             self.assertNotIn(rejected,s)
 
-    def test_appearance_cache_keeps_only_current_decoded_assets(self):
+    def test_particle_data_lives_with_the_background_releasable_surface(self):
         s = (ROOT / 'components/ApexMaleHumanoid.tsx').read_text()
-        self.assertIn('cachedAssets?.appearance === appearance', s)
-        self.assertIn('cachedAssets?.promise === promise', s)
-        self.assertIn('cachedAssets = { appearance, promise }', s)
         self.assertNotIn('cachedParticleTiers', s)
+        self.assertNotIn('cachedAssets', s)
         self.assertIn('appearance = "male"', s)
         self.assertIn('loadDecodedAssets(appearance)', s)
         self.assertIn('geometry.dispose()', s)
+        self.assertIn('!surfaceParked &&', s)
+        surface = s.split('function HumanoidSurface(', 1)[1].split('function AudioLevelProbe(', 1)[0]
+        self.assertIn('const [particleData, setParticleData]', surface)
+        self.assertIn('setParticleData(makeSurfaceData(data, appearance));', surface)
+        self.assertIn('geometry.deleteAttribute(name)', s)
 
     def test_assets_and_palette_are_female_specific(self):
         s=(ROOT/'components/ApexMaleHumanoid.tsx').read_text()

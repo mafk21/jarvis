@@ -1,4 +1,4 @@
-name: Jarvis Windows resource benchmark
+name: Jarvis Windows memory verification
 on:
   pull_request:
     types: [synchronize]
@@ -13,9 +13,9 @@ jobs:
       github.repository == 'mafk21/jarvis' && github.event.number == 156 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'bench/windows-resources' &&
-      github.event.before == '1afab4d88889bdc8c5e7df74c25d2122d7a86245'
+      github.event.before == '44fd43e1a89f35e1b7d51bffd5acc1c93678529d'
     runs-on: windows-2025
-    timeout-minutes: 28
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
         with:
@@ -27,6 +27,11 @@ jobs:
           ref: 725da8a9608589eb199075ad2de0a0aa9b9de863
           persist-credentials: false
           path: baseline
+      - uses: actions/checkout@v5
+        with:
+          ref: 532469bfd59d0f7219eac122c0cb1e40d3f01aa0
+          persist-credentials: false
+          path: old-candidate
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -39,4 +44,4 @@ jobs:
           python -m venv "$env:RUNNER_TEMP\jarvis-benchmark-env"
           $python = "$env:RUNNER_TEMP\jarvis-benchmark-env\Scripts\python.exe"
           & $python -m pip --disable-pip-version-check install --no-cache-dir -q -r requirements.txt
-          & $python -u tools/benchmark_windows.py compare ../baseline
+          & $python -u tools/benchmark_windows.py compare ../baseline ../old-candidate

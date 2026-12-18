@@ -5,12 +5,15 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, build_opener
 
 import psutil
 
@@ -48,22 +51,94 @@ def report(status, **details):
     print(json.dumps({'status': status, **details}, sort_keys=True), flush=True)
 
 
-def browser_state(pids):
+def hud_windows(pids):
     import win32gui
     import win32process
 
-    states = []
+    windows = []
 
     def check(hwnd, _):
         pid = win32process.GetWindowThreadProcessId(hwnd)[1]
         if pid in pids and win32gui.GetClassName(hwnd).startswith('Chrome_WidgetWin'):
             title = win32gui.GetWindowText(hwnd).lower()
             if title in ('jarvis', 'friday') or title.startswith(('jarvis —', 'jarvis -', 'friday —')):
-                states.append((win32gui.IsWindowVisible(hwnd), win32gui.IsIconic(hwnd)))
+                windows.append(hwnd)
         return True
 
     win32gui.EnumWindows(check, None)
+    return windows
+
+
+def browser_state(pids):
+    import win32gui
+
+    states = [(win32gui.IsWindowVisible(hwnd), win32gui.IsIconic(hwnd)) for hwnd in hud_windows(pids)]
     return any(v and not i for v, i in states), any(i for _, i in states)
+
+
+def restore_window(pids):
+    import win32con
+    import win32gui
+
+    for hwnd in hud_windows(pids):
+        if win32gui.IsIconic(hwnd):
+            win32gui.PostMessage(hwnd, win32con.WM_SYSCOMMAND, win32con.SC_RESTORE, 0)
+            return True
+    return False
+
+
+HUD_STATE_JS = """(() => {
+  const label = document.querySelector('[title^="Active 3D volumetric GPU particle count"]');
+  const match = /^(\\d+)K 3D$/.exec(label?.textContent?.trim() || '');
+  const canvases = document.querySelectorAll('canvas');
+  return { visible: document.visibilityState === 'visible', avatar_label_k: match ? Number(match[1]) : null,
+    canvases: canvases.length, nonempty_canvas: Array.from(canvases).some(c => c.width > 0 && c.height > 0) };
+})()"""
+LOOPBACK_OPENER = build_opener(ProxyHandler({}))
+
+
+def hud_probe(portfile):
+    # The isolated runner profile writes the devtools port; never connect to an
+    # external host or print target URLs, page text, CDP payloads or commands.
+    from websockets.exceptions import WebSocketException
+    from websockets.sync.client import connect
+
+    try:
+        port = int(portfile.read_text().splitlines()[0])
+        if not 0 < port < 65536:
+            return None
+        with LOOPBACK_OPENER.open(f'http://127.0.0.1:{port}/json/list', timeout=0.6) as req:
+            for target in json.load(req):
+                if target.get('type') != 'page':
+                    continue
+                page = urlsplit(target.get('url', ''))
+                if page.scheme != 'http' or page.hostname != '127.0.0.1' or page.path != '/':
+                    continue
+                addr = urlsplit(target.get('webSocketDebuggerUrl', ''))
+                if (addr.scheme != 'ws' or addr.hostname != '127.0.0.1' or addr.port != port
+                        or addr.username or addr.password
+                        or not re.fullmatch(r'/devtools/page/[a-fA-F0-9-]+', addr.path)):
+                    continue
+                with connect(f'ws://127.0.0.1:{port}{addr.path}', open_timeout=0.6, close_timeout=0.2) as ws:
+                    ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
+                                       'params': {'expression': HUD_STATE_JS, 'returnByValue': True}}))
+                    result = json.loads(ws.recv(timeout=0.6)).get('result', {}).get('result', {}).get('value')
+                    return result if isinstance(result, dict) else None
+    except (OSError, ValueError, IndexError, WebSocketException):
+        return None
+    return None
+
+
+def process_bucket(proc, root):
+    if proc == root:
+        return 'python_root'
+    name = proc.name().lower()
+    if name in ('msedge.exe', 'chrome.exe', 'brave.exe', 'chromium.exe'):
+        kind = next((arg[7:] for arg in proc.cmdline() if arg.startswith('--type=')), '')
+        return {'renderer': 'browser_renderer', 'gpu-process': 'browser_gpu'}.get(kind, 'browser_other')
+    if 'crashpad' in name:
+        return 'browser_other'
+    return 'other_helper'
 
 
 def app(mode, window_state_path):
@@ -92,6 +167,24 @@ def app(mode, window_state_path):
         print(f'BENCH|{event}', flush=True)
 
     connected, speech_go, speech_done = (threading.Event() for _ in range(3))
+    # Use the normal app-mode flags and clean isolated profile, adding only
+    # loopback diagnostic access for the outside observer on this disposable VM.
+    from core import apex_bridge as apex
+
+    def launch_instrumented(url):
+        exe = apex._find_chromium_app_binary()
+        if not exe:
+            return False
+        profile = cfg.CONFIG_DIR / 'apex_hud_profile'
+        profile.mkdir(parents=True, exist_ok=True)
+        popen = getattr(subprocess, '_OrigPopen', subprocess.Popen)
+        popen([exe, f'--app={url}', '--new-window', '--window-size=1440,920',
+               f'--user-data-dir={profile}', '--no-first-run', '--no-default-browser-check',
+               '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+
+    apex.launch_app_window = launch_instrumented
     main.update_manager.start_startup_check = lambda **_: None
     main.get_brief_enabled = lambda: False
     main.start_webhook = lambda: 'disabled for benchmark'
@@ -190,7 +283,7 @@ def app(mode, window_state_path):
         def tick():
             now = time.monotonic()
             bridge = self._apex_bridge
-            if now - start > 150:
+            if now - start > 175:
                 mark('invalid_timeout_' + state)
                 self._app.exit(1)
                 timer.stop()
@@ -202,13 +295,15 @@ def app(mode, window_state_path):
                 return
             # The external monitor checks HWND state; its CPU is outside the app tree.
             try:
-                visible, minimized = json.loads(Path(window_state_path).read_text())
+                window = json.loads(Path(window_state_path).read_text())
+                visible, minimized = window['window']
+                surface = window.get('surface') or {}
             except (OSError, ValueError):
                 return
             if state == 'wait_open' and connected.is_set() and bridge._had_ws_client and bridge._clients and visible:
                 change('settle_open')
             elif state == 'settle_open' and now - since > 9:
-                if visible and bridge._clients:
+                if visible and bridge._clients and surface.get('visible') and surface.get('avatar_label_k'):
                     mark('idle_open')
                     change('idle_open')
                 else:
@@ -242,6 +337,23 @@ def app(mode, window_state_path):
                 self._app.exit(1)
                 timer.stop()
             elif state == 'idle_hidden' and now - since > 20:
+                mark('restore_request')
+                change('wait_restore')
+                self.exit_background_mode()
+            elif state == 'wait_restore' and visible and not minimized and bridge._clients and (
+                surface.get('visible') and surface.get('avatar_label_k') and surface.get('nonempty_canvas')
+            ):
+                mark('hud_present_after_restore')
+                change('settle_restored')
+            elif state == 'settle_restored' and now - since > 4:
+                if visible and not minimized and bridge._clients and surface.get('nonempty_canvas'):
+                    mark('idle_restored')
+                    change('idle_restored')
+                else:
+                    mark('invalid_restore')
+                    self._app.exit(1)
+                    timer.stop()
+            elif state == 'idle_restored' and now - since > 8:
                 mark('complete')
                 timer.stop()
                 self._app.quit()
@@ -259,8 +371,16 @@ def phase_report(mode, phase, rows, trial):
     if not rows:
         return
     seconds = sum(row[0] for row in rows)
+    buckets = ('python_root', 'browser_renderer', 'browser_gpu', 'browser_other', 'other_helper')
+    group_mib = {k: round(statistics.median(row[5].get(k, 0) for row in rows)/MIB, 1) for k in buckets}
+    hud = [row[6] for row in rows if row[6] is not None]
     report('phase', **trial, mode=mode, phase=phase, seconds=round(seconds, 2), samples=len(rows),
            processes_median=statistics.median(row[4] for row in rows),
+           private_resident_groups_median_MiB=group_mib,
+           hud_samples=len(hud),
+           avatar_label_k_values=sorted({h['avatar_label_k'] for h in hud if isinstance(h.get('avatar_label_k'), int)}),
+           hud_canvas_counts=sorted({h['canvases'] for h in hud if isinstance(h.get('canvases'), int)}),
+           hud_visible_samples=sum(h.get('visible') is True for h in hud),
            private_resident_median_MiB=round(statistics.median(row[3] for row in rows)/MIB, 1),
            private_resident_sampled_peak_MiB=round(max(row[3] for row in rows)/MIB, 1),
            summed_working_set_median_MiB=round(statistics.median(row[2] for row in rows)/MIB, 1),
@@ -285,7 +405,11 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
         logfile = Path(work) / 'child.log'
         statefile = Path(work) / 'window.json'
         last_window_state = None
-        next_window_poll = 0.0
+        next_window_poll = next_probe = 0.0
+        surface = None
+        restore_started = None
+        restore_sent = False
+        portfile = checkout/'config'/'apex_hud_profile'/'DevToolsActivePort'
         with logfile.open('wb') as output, logfile.open('rb') as incoming:
             command = [sys.executable, '-u', str(checkout/'tools'/'benchmark_windows.py'),
                        'app', mode, str(statefile)]
@@ -297,8 +421,9 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
             phase = ''
             completed = False
             prev = {}
+            buckets = {}
             start = last = time.monotonic()
-            while time.monotonic() - start < 165:
+            while time.monotonic() - start < 190:
                 now = time.monotonic()
                 old_phase = phase
                 lines = (partial + incoming.read()).split(b'\n')
@@ -307,8 +432,12 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                     if line.startswith(b'BENCH|'):
                         event = line.decode('ascii', 'replace').strip().split('|', 1)[1]
                         report('event', **trial, mode=mode, milestone=event)
-                        if event in ('idle_open', 'idle_hidden', 'voice', 'transition'):
+                        if event in ('idle_open', 'idle_hidden', 'voice', 'transition', 'idle_restored', 'restore_request'):
                             phase = event
+                        if event == 'restore_request':
+                            restore_started = now
+                        if event == 'hud_present_after_restore' and restore_started is not None:
+                            report('restore', **trial, mode=mode, restore_to_hud_present_ms=round(1000*(now-restore_started)))
                         if event == 'complete':
                             completed = True
                         if event == 'complete' or event.startswith('invalid_'):
@@ -316,16 +445,23 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                 if completed or event_invalid(lines) or child.poll() is not None:
                     break
                 counts = {}
+                group = {}
                 rss = uss = cpu = 0
                 try:
                     processes = [root, *root.children(recursive=True)]
                 except psutil.Error:
                     break
                 known.update(processes)
+                pids = {proc.pid for proc in processes if proc != root}
+                if now >= next_probe:
+                    next_probe = now + 1.0
+                    surface = hud_probe(portfile)
                 if now >= next_window_poll:
                     next_window_poll = now + 0.5
                     try:
-                        state = browser_state({proc.pid for proc in processes if proc != root})
+                        if restore_started is not None and not restore_sent:
+                            restore_sent = restore_window(pids)
+                        state = {'window': browser_state(pids), 'surface': surface}
                         if state != last_window_state:
                             statefile.write_text(json.dumps(state))
                             last_window_state = state
@@ -340,10 +476,17 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                             cpu += max(0, counts[proc] - prev.get(proc, counts[proc]))
                             rss += memory.rss
                             uss += memory.uss
+                            if proc not in buckets:
+                                try:
+                                    buckets[proc] = process_bucket(proc, root)
+                                except psutil.Error:
+                                    buckets[proc] = 'other_helper'
+                            kind = buckets[proc]
+                            group[kind] = group.get(kind, 0) + memory.uss
                     except psutil.Error:
                         pass
-                if phase in ('idle_open', 'idle_hidden', 'voice') and phase == old_phase and counts:
-                    samples.setdefault(phase, []).append((now-last, cpu, rss, uss, len(counts)))
+                if phase in ('idle_open', 'idle_hidden', 'voice', 'idle_restored') and phase == old_phase and counts:
+                    samples.setdefault(phase, []).append((now-last, cpu, rss, uss, len(counts), group, surface))
                 prev, last = counts, now
                 time.sleep(0.15)
             for proc in sorted(known, key=lambda p: p == root):
@@ -358,7 +501,8 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                 return False
             for name, rows in samples.items():
                 phase_report(mode, name, rows, trial)
-            return bool(samples.get('idle_open') and samples.get('idle_hidden') and
+            return bool(samples.get('idle_open') and samples.get('idle_hidden') and samples.get('idle_restored') and
+                        any(row[6] is not None for row in samples['idle_hidden']) and
                         (mode != 'claude' or samples.get('voice')))
 
 
@@ -374,47 +518,29 @@ def command(label, cwd, args, env=None):
     return completed.returncode == 0
 
 
-def compare(baseline):
-    if (baseline/'requirements.txt').read_bytes() != (ROOT/'requirements.txt').read_bytes():
-        raise SystemExit('Cannot pair checkouts with different core dependencies.')
+def compare(baseline, old_candidate):
+    if any((root/'requirements.txt').read_bytes() != (ROOT/'requirements.txt').read_bytes()
+           for root in (baseline, old_candidate)):
+        raise SystemExit('Cannot compare different core dependencies.')
     work = Path(os.environ['RUNNER_TEMP']) / 'jarvis-benchmark-data'
     work.mkdir(exist_ok=False)
     os.environ.update(HF_HOME=str(work/'whisper'), HF_HUB_DISABLE_XET='1',
+                      PLAYWRIGHT_BROWSERS_PATH=str(work/'no-automation-browsers'),
                       PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1',
                       PIP_NO_CACHE_DIR='1', PIP_DISABLE_PIP_VERSION_CHECK='1')
-    jobs = [
-        ('candidate_default', ROOT, []),
-        ('baseline_default', baseline, []),
-        ('candidate_opt_in', ROOT, ['--with-browsers']),
-    ]
-    browser_paths = {}
-    for label, root, flags in jobs:
-        os.environ['PLAYWRIGHT_BROWSERS_PATH'] = str(work/label)
-        browser_paths[label] = os.environ['PLAYWRIGHT_BROWSERS_PATH']
-        if not command(label, root, ['setup.py', *flags]):
-            return False
-        browser_bytes = disk_bytes(work/label)
-        if bool(browser_bytes) != (label != 'candidate_default'):
-            report('invalid_browser_pack', build=label, browser_bytes=browser_bytes)
-            return False
-        disk(label, root)
-    # Both builds use exactly the same Python, browser installation path and model
-    # during the runtime comparison. Neither HUD needs the automation browsers.
-    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = browser_paths['candidate_default']
     if not command('install_local_speech', ROOT, ['-m', 'pip', 'install', 'faster-whisper==1.2.1']):
         return False
     if not command('prepare_local_speech', ROOT, ['-c', 'from core.live_local_speech import _load_model; _load_model()']):
         return False
-    disk('candidate_default_with_local_speech', ROOT)
+    builds = [('baseline', baseline), ('pr157', old_candidate), ('candidate', ROOT)]
+    blocks = [('gemini', 'male'), ('claude', 'female'), ('gemini', 'female'), ('claude', 'male')]
     ok = True
-    for repetition, persona in enumerate(('male', 'female', 'male'), 1):
-        order = [('baseline', baseline), ('candidate', ROOT)]
-        if repetition % 2 == 0:
+    for rep, (mode, persona) in enumerate(blocks):
+        order = builds[rep % 3:] + builds[:rep % 3]
+        if rep == 3:
             order.reverse()
-        for mode in ('gemini', 'claude'):
-            for build, root in order:
-                # Keep testing independent pairs if one launched but could not complete.
-                ok = measure(mode, root=root, build=build, repetition=repetition, persona=persona) and ok
+        for build, root in order:
+            ok = measure(mode, root=root, build=build, repetition=rep+1, persona=persona) and ok
     return ok
 
 
@@ -429,8 +555,8 @@ if __name__ == '__main__':
         report('machine', platform=platform.platform(), cpu=os.environ.get('PROCESSOR_IDENTIFIER'),
                runner_image=os.environ.get('ImageVersion'), python=platform.python_version(),
                logical_cores=psutil.cpu_count(), os_ram_MiB=round(psutil.virtual_memory().total / MIB))
-        if len(sys.argv) == 3 and sys.argv[1] == 'compare':
-            raise SystemExit(0 if compare(Path(sys.argv[2]).resolve()) else 1)
+        if len(sys.argv) == 4 and sys.argv[1] == 'compare':
+            raise SystemExit(0 if compare(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()) else 1)
         modes = sys.argv[1:] or ['gemini', 'claude']
         if any(mode not in ('gemini', 'claude') for mode in modes):
             raise SystemExit('Select gemini or claude.')
