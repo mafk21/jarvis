@@ -24,6 +24,7 @@ const ASSEMBLY_DURATION_SECONDS = 2.85;
 const SHOCKWAVE_DURATION_SECONDS = 2.4;
 const MOOD_BLOOM_SECONDS = 0.68;
 const ACTIVE_TAIL_MS = 1400;
+const BACKGROUND_RELEASE_MS = 3000;
 const LISTENING_LEVEL = 0.08;
 
 // Screen-space eye/head reference center (50% X, 38% Y from top of viewport)
@@ -46,7 +47,6 @@ type DecodedAssets = {
 };
 
 type HumanoidParticleData = {
-  appearance?: HumanoidAppearance;
   count: number;
   tier: RenderTier;
   worldH: number;
@@ -58,6 +58,34 @@ type HumanoidParticleData = {
   meta: Float32Array; // vec3: [assemblyPhase, radialZone, seed]
   rig: Float32Array; // vec2: [skinWeight, region]
 };
+
+type HumanoidSurfaceData = {
+  appearance: HumanoidAppearance;
+  tier: RenderTier;
+  geometry: THREE.BufferGeometry;
+};
+
+function makeSurfaceData(data: HumanoidParticleData, appearance: HumanoidAppearance): HumanoidSurfaceData {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(data.colors, 3));
+  geometry.setAttribute("aNormal", new THREE.BufferAttribute(data.normals, 3));
+  geometry.setAttribute("aTraits", new THREE.BufferAttribute(data.traits, 4));
+  geometry.setAttribute("aAssemblySource", new THREE.BufferAttribute(data.assemblySource, 3));
+  geometry.setAttribute("aMeta", new THREE.BufferAttribute(data.meta, 3));
+  geometry.setAttribute("aRig", new THREE.BufferAttribute(data.rig, 2));
+  return { appearance, tier: data.tier, geometry };
+}
+
+// All callers own these backing stores and have finished using them. Newer
+// engines can release them without waiting for a heap collection. Older
+// engines collect them normally after their references are cleared.
+function releaseBacking(view: ArrayBufferView): void {
+  const { buffer } = view;
+  if (buffer instanceof ArrayBuffer && buffer.byteLength && typeof buffer.transfer === "function") {
+    buffer.transfer(0);
+  }
+}
 
 type MoodProfile = {
   cyan: number;
@@ -82,9 +110,6 @@ const SRGB_TO_LINEAR = (() => {
   }
   return lut;
 })();
-
-// Retain only the current appearance's decoded input for quick quality changes.
-let cachedAssets: { appearance: HumanoidAppearance; promise: Promise<DecodedAssets> } | null = null;
 
 function hash01(v: number): number {
   const raw = Math.sin(v * 12.9898 + 0.1234) * 43758.5453;
@@ -141,70 +166,36 @@ function sortParticlesBackToFront(raw: HumanoidParticleData): HumanoidParticleDa
     sum += counts[b];
   }
 
-  const positions = new Float32Array(n * 3);
-  const colors = new Float32Array(n * 3);
-  const normals = new Float32Array(n * 3);
-  const traits = new Float32Array(n * 4);
-  const assemblySource = new Float32Array(n * 3);
-  const meta = new Float32Array(n * 3);
-  const rig = new Float32Array(n * 2);
-
-  const srcCol = raw.colors;
-  const srcNrm = raw.normals;
-  const srcTr = raw.traits;
-  const srcAsm = raw.assemblySource;
-  const srcMeta = raw.meta;
-  const srcRig = raw.rig;
+  // Store each particle's stable destination, then permute every attribute in
+  // lockstep. Do not allocate a second complete cloud during the sort.
+  const destinations = new Uint32Array(n);
+  for (let i = 0; i < n; i++) destinations[i] = offsets[binOf[i]]++;
+  releaseBacking(binOf);
+  const attrs: readonly [Float32Array, number][] = [
+    [raw.positions, 3], [raw.colors, 3], [raw.normals, 3], [raw.traits, 4],
+    [raw.assemblySource, 3], [raw.meta, 3], [raw.rig, 2],
+  ];
 
   for (let i = 0; i < n; i++) {
-    const dst = offsets[binOf[i]]++;
-    const s3 = i * 3;
-    const d3 = dst * 3;
-    positions[d3] = srcPos[s3];
-    positions[d3 + 1] = srcPos[s3 + 1];
-    positions[d3 + 2] = srcPos[s3 + 2];
-
-    colors[d3] = srcCol[s3];
-    colors[d3 + 1] = srcCol[s3 + 1];
-    colors[d3 + 2] = srcCol[s3 + 2];
-
-    normals[d3] = srcNrm[s3];
-    normals[d3 + 1] = srcNrm[s3 + 1];
-    normals[d3 + 2] = srcNrm[s3 + 2];
-
-    assemblySource[d3] = srcAsm[s3];
-    assemblySource[d3 + 1] = srcAsm[s3 + 1];
-    assemblySource[d3 + 2] = srcAsm[s3 + 2];
-
-    meta[d3] = srcMeta[s3];
-    meta[d3 + 1] = srcMeta[s3 + 1];
-    meta[d3 + 2] = srcMeta[s3 + 2];
-
-    const s4 = i * 4;
-    const d4 = dst * 4;
-    traits[d4] = srcTr[s4];
-    traits[d4 + 1] = srcTr[s4 + 1];
-    traits[d4 + 2] = srcTr[s4 + 2];
-    traits[d4 + 3] = srcTr[s4 + 3];
-
-    const s2 = i * 2;
-    const d2 = dst * 2;
-    rig[d2] = srcRig[s2];
-    rig[d2 + 1] = srcRig[s2 + 1];
+    while (destinations[i] !== i) {
+      const dst = destinations[i];
+      for (const attr of attrs) {
+        const values = attr[0];
+        const stride = attr[1];
+        const from = i * stride;
+        const to = dst * stride;
+        for (let c = 0; c < stride; c++) {
+          const temp = values[from + c];
+          values[from + c] = values[to + c];
+          values[to + c] = temp;
+        }
+      }
+      destinations[i] = destinations[dst];
+      destinations[dst] = dst;
+    }
   }
-
-  return {
-    count: n,
-    tier: raw.tier,
-    worldH: raw.worldH,
-    positions,
-    colors,
-    normals,
-    traits,
-    assemblySource,
-    meta,
-    rig,
-  };
+  releaseBacking(destinations);
+  return raw;
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -218,42 +209,30 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function loadDecodedAssets(appearance: HumanoidAppearance = "male"): Promise<DecodedAssets> {
-  if (cachedAssets?.appearance === appearance) return cachedAssets.promise;
-
-  const promise = Promise.all([
+async function loadDecodedAssets(appearance: HumanoidAppearance): Promise<DecodedAssets> {
+  const [portraitImg, depthImg] = await Promise.all([
     loadImageElement(appearance === "female" ? "/hologram/female_portrait.png" : PORTRAIT_URL),
     loadImageElement(appearance === "female" ? "/hologram/female_depth.png" : DEPTH_URL),
-  ])
-    .then(([portraitImg, depthImg]) => {
-      const width = portraitImg.naturalWidth || 1020;
-      const height = portraitImg.naturalHeight || 634;
-
-      const c1 = document.createElement("canvas");
-      c1.width = width;
-      c1.height = height;
-      const ctx1 = c1.getContext("2d", { willReadFrequently: true });
-      if (!ctx1) throw new Error("Canvas 2D unavailable");
-      ctx1.drawImage(portraitImg, 0, 0, width, height);
-      const portrait = ctx1.getImageData(0, 0, width, height).data;
-
-      const c2 = document.createElement("canvas");
-      c2.width = width;
-      c2.height = height;
-      const ctx2 = c2.getContext("2d", { willReadFrequently: true });
-      if (!ctx2) throw new Error("Canvas 2D unavailable");
-      ctx2.drawImage(depthImg, 0, 0, width, height);
-      const depth = ctx2.getImageData(0, 0, width, height).data;
-
-      return { width, height, portrait, depth };
-    })
-    .catch((err) => {
-      if (cachedAssets?.promise === promise) cachedAssets = null;
-      throw err;
-    });
-
-  cachedAssets = { appearance, promise };
-  return promise;
+  ]);
+  const width = portraitImg.naturalWidth || 1020;
+  const height = portraitImg.naturalHeight || 634;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Canvas 2D unavailable");
+    ctx.drawImage(portraitImg, 0, 0, width, height);
+    const portrait = ctx.getImageData(0, 0, width, height).data;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(depthImg, 0, 0, width, height);
+    const depth = ctx.getImageData(0, 0, width, height).data;
+    return { width, height, portrait, depth };
+  } finally {
+    // The two image-data copies belong only to this build. The scratch canvas
+    // should not keep a separate pixel surface until the browser's next GC.
+    canvas.width = canvas.height = 0;
+  }
 }
 
 function buildProceduralFallback(tier: RenderTier): HumanoidParticleData {
@@ -431,6 +410,8 @@ function buildHumanoidParticles(
     }
   }
 
+  releaseBacking(rawDepth);
+
   // Lush volumetric 3D layers:
   // 1) waveBridgeCount: seamless behind-head 3D wave ribbons (`Z ~ -0.96`, `skinW = 0`)
   // 2) internalCoreCount: internal golden 3D cerebral & cervical spinal core strictly inside skull/neck (`r <= 0.34`)
@@ -439,9 +420,47 @@ function buildHumanoidParticles(
   const internalCoreCount = tier === "high" ? 12000 : tier === "medium" ? 5000 : 2200;
   const emberCount = tier === "high" ? 950 : tier === "medium" ? 450 : 220;
 
-  const cols = Math.ceil(W / step);
-  const rows = Math.ceil(H / step);
-  const maxCount = cols * rows + waveBridgeCount + internalCoreCount + emberCount;
+  const emitsSurface = (i: number): boolean => {
+    const region = depth[i + 2] / 255;
+    if (region < 0.06) return false; // Exclude the flat outer halo.
+    const max8 = Math.max(portrait[i], portrait[i + 1], portrait[i + 2]);
+    return max8 / 255 >= (region > 0.85 ? 0.11 : 0.038);
+  };
+  const emitsEmber = (wx: number, wy: number): boolean =>
+    !(Math.abs(wx) < 1.38 && wy > -0.82 && wy < 1.88);
+
+  const waveSample = (i: number) => {
+    const s1 = hash01(i * 2.13 + 0.61);
+    const s2 = hash01(i * 4.67 + 1.83);
+    const s3 = hash01(i * 6.31 + 3.07);
+
+    const bRow = Math.min(H - 1, Math.floor((0.33 + s1 * 0.30) * (H - 1)));
+    const xLeft = Math.min(W - 1, Math.floor((0.20 + s2 * 0.08) * (W - 1)));
+    const xRight = Math.min(W - 1, Math.floor((0.72 + s2 * 0.08) * (W - 1)));
+    const pL = (bRow * W + xLeft) * 4;
+    const pR = (bRow * W + xRight) * 4;
+
+    const r8 = Math.round((portrait[pL] * (1 - s3) + portrait[pR] * s3) * 0.85);
+    const g8 = Math.round((portrait[pL + 1] * (1 - s3) + portrait[pR + 1] * s3) * 0.85);
+    const b8 = Math.round((portrait[pL + 2] * (1 - s3) + portrait[pR + 2] * s3) * 0.85);
+    const max8 = r8 > g8 ? (r8 > b8 ? r8 : b8) : g8 > b8 ? g8 : b8;
+    return max8 / 255 < 0.05 ? null : { bRow, s3, r8, g8, b8 };
+  };
+
+  let maxCount = internalCoreCount;
+  for (let i = 0; i < waveBridgeCount; i++) {
+    if (waveSample(i)) maxCount++;
+  }
+  for (let y = 0; y < H; y += step) {
+    for (let x = 0; x < W; x += step) {
+      if (emitsSurface((y * W + x) * 4)) maxCount++;
+    }
+  }
+  for (let i = 0; i < emberCount; i++) {
+    const wx = (hash01(i * 5.81 + 0.29) - 0.5) * 6.8;
+    const wy = (hash01(i * 8.17 + 1.19) - 0.5) * 4.0;
+    if (emitsEmber(wx, wy)) maxCount++;
+  }
 
   const positions = new Float32Array(maxCount * 3);
   const colors = new Float32Array(maxCount * 3);
@@ -560,18 +579,12 @@ function buildHumanoidParticles(
 
     for (let x = 0; x < W; x += step) {
       const pIdx = (y * W + x) * 4;
+      if (!emitsSurface(pIdx)) continue;
       const regionClass = depth[pIdx + 2] / 255;
-      // Skip flat 2D outer bloom halo pixels (`regionClass ~ 0.02`) so zero flat 2D aura ring exists in 3D!
-      if (regionClass < 0.06) continue;
-
       const r8 = portrait[pIdx];
       const g8 = portrait[pIdx + 1];
       const b8 = portrait[pIdx + 2];
-      const max8 = r8 > g8 ? (r8 > b8 ? r8 : b8) : g8 > b8 ? g8 : b8;
-      const brightness = max8 / 255;
-
-      const minBright = regionClass > 0.85 ? 0.11 : 0.038;
-      if (brightness < minBright) continue;
+      const brightness = Math.max(r8, g8, b8) / 255;
 
       const skinWeight = depth[pIdx + 1] / 255;
       const nx = x / (W - 1);
@@ -653,26 +666,15 @@ function buildHumanoidParticles(
     }
   }
 
+  releaseBacking(smoothDepth);
+
   // --- LAYER B: Seamless 3D Wave Continuity Behind Head (`ny = 0.33..0.63`, `Z ~ -0.92`, `skinW = 0`) ---
   // Interpolates real left & right wave scanlines from `male_portrait.png` strictly behind the jaw/ears
   // (never near the bald crown `ny < 0.33`!), eliminating any silhouette cutout gap when the head turns.
   for (let i = 0; i < waveBridgeCount; i++) {
-    const s1 = hash01(i * 2.13 + 0.61);
-    const s2 = hash01(i * 4.67 + 1.83);
-    const s3 = hash01(i * 6.31 + 3.07);
-
-    const bRow = Math.min(H - 1, Math.floor((0.33 + s1 * 0.30) * (H - 1)));
-    const xLeft = Math.min(W - 1, Math.floor((0.20 + s2 * 0.08) * (W - 1)));
-    const xRight = Math.min(W - 1, Math.floor((0.72 + s2 * 0.08) * (W - 1)));
-    const pL = (bRow * W + xLeft) * 4;
-    const pR = (bRow * W + xRight) * 4;
-
-    const r8 = Math.round((portrait[pL] * (1 - s3) + portrait[pR] * s3) * 0.85);
-    const g8 = Math.round((portrait[pL + 1] * (1 - s3) + portrait[pR + 1] * s3) * 0.85);
-    const b8 = Math.round((portrait[pL + 2] * (1 - s3) + portrait[pR + 2] * s3) * 0.85);
-    const max8 = r8 > g8 ? (r8 > b8 ? r8 : b8) : g8 > b8 ? g8 : b8;
-    if (max8 / 255 < 0.05) continue;
-
+    const sample = waveSample(i);
+    if (!sample) continue;
+    const { bRow, s3, r8, g8, b8 } = sample;
     const bNy = bRow / (H - 1);
     const bNx = 0.27 + 0.46 * s3;
     const wz =
@@ -763,7 +765,7 @@ function buildHumanoidParticles(
     const wx = (s1 - 0.5) * 6.8;
     const wy = (s2 - 0.5) * 4.0;
     const wz = -1.5 + s3 * 2.9;
-    if (Math.abs(wx) < 1.38 && wy > -0.82 && wy < 1.88) continue;
+    if (!emitsEmber(wx, wy)) continue;
 
     const isGold = hash01(i * 9.31) < 0.32;
     const fade = 0.30 + 0.42 * hash01(i * 2.47);
@@ -796,13 +798,13 @@ function buildHumanoidParticles(
     count,
     tier,
     worldH,
-    positions: positions.subarray(0, count * 3),
-    colors: colors.subarray(0, count * 3),
-    normals: normals.subarray(0, count * 3),
-    traits: traits.subarray(0, count * 4),
-    assemblySource: assemblySource.subarray(0, count * 3),
-    meta: meta.subarray(0, count * 3),
-    rig: rig.subarray(0, count * 2),
+    positions,
+    colors,
+    normals,
+    traits,
+    assemblySource,
+    meta,
+    rig,
   });
 }
 
@@ -1135,7 +1137,7 @@ type PointerState = {
 };
 
 type PointsCloudProps = {
-  data: HumanoidParticleData;
+  data: HumanoidSurfaceData;
   state: OrbState;
   reducedMotion: boolean;
   turntable: boolean;
@@ -1146,6 +1148,8 @@ type PointsCloudProps = {
   assemblyRun: number;
   pulseSeq: number;
   brainEvent: { id: number; tone: number } | null;
+  completedAssembly: React.MutableRefObject<number>;
+  lastBrainEvent: React.MutableRefObject<number>;
   onAssemblyStateChange: (assembling: boolean) => void;
   onShockwaveTrigger: () => void;
   onLowFpsDetected: () => void;
@@ -1165,6 +1169,8 @@ function HumanoidPointCloud({
   assemblyRun,
   pulseSeq,
   brainEvent,
+  completedAssembly,
+  lastBrainEvent,
   onAssemblyStateChange,
   onShockwaveTrigger,
   onLowFpsDetected,
@@ -1189,7 +1195,7 @@ function HumanoidPointCloud({
   });
 
   const voiceEnvelope = useRef(0);
-  const brainEnvelope = useRef({ activity: 0, tone: 0.1, seenId: -1 });
+  const brainEnvelope = useRef({ activity: 0, tone: 0.1 });
   const moodTransition = useRef<{
     targetState: OrbState;
     prev: MoodProfile;
@@ -1205,7 +1211,6 @@ function HumanoidPointCloud({
   const assemblyClock = useRef({
     run: -1,
     startedAt: 0,
-    completedRun: -1,
   });
 
   const shockwaveClock = useRef({
@@ -1260,27 +1265,34 @@ function HumanoidPointCloud({
   }, [state, reducedMotion]);
 
   useEffect(() => {
-    if (brainEvent && brainEvent.id !== brainEnvelope.current.seenId) {
-      brainEnvelope.current.seenId = brainEvent.id;
+    if (brainEvent && brainEvent.id !== lastBrainEvent.current) {
+      lastBrainEvent.current = brainEvent.id;
       brainEnvelope.current.activity = 0.92;
       brainEnvelope.current.tone = brainEvent.tone;
     }
-  }, [brainEvent]);
+  }, [brainEvent, lastBrainEvent]);
 
-  const geometry = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(data.colors, 3));
-    g.setAttribute("aNormal", new THREE.BufferAttribute(data.normals, 3));
-    g.setAttribute("aTraits", new THREE.BufferAttribute(data.traits, 4));
-    g.setAttribute("aAssemblySource", new THREE.BufferAttribute(data.assemblySource, 3));
-    g.setAttribute("aMeta", new THREE.BufferAttribute(data.meta, 3));
-    g.setAttribute("aRig", new THREE.BufferAttribute(data.rig, 2));
-    g.computeBoundingSphere();
-    return g;
+  const mountedGeometry = useRef<THREE.BufferGeometry | null>(null);
+  useEffect(() => {
+    const { geometry } = data;
+    mountedGeometry.current = geometry;
+    return () => {
+      mountedGeometry.current = null;
+      queueMicrotask(() => {
+        // Wait until the replacement has committed inside the Three root.
+        // Strict Mode may immediately reattach the same object in development.
+        if (mountedGeometry.current === geometry) return;
+        geometry.dispose();
+        // Dispose first so Three deletes the GPU copies. Then sever the CPU
+        // references even if React or Three holds the old geometry temporarily.
+        for (const name of Object.keys(geometry.attributes)) {
+          const attribute = geometry.getAttribute(name);
+          if (attribute instanceof THREE.BufferAttribute) releaseBacking(attribute.array);
+          geometry.deleteAttribute(name);
+        }
+      });
+    };
   }, [data]);
-
-  useEffect(() => () => geometry.dispose(), [geometry]);
 
   const uniforms = useMemo(
     () => ({
@@ -1343,7 +1355,7 @@ function HumanoidPointCloud({
     if (backgroundMode || document.hidden) return;
     const t = clock.elapsedTime;
     const rawLevel = audioLevelRef.current || 0;
-    const assemblyPending = !reducedMotion && assemblyClock.current.completedRun !== assemblyRun;
+    const assemblyPending = !reducedMotion && completedAssembly.current !== assemblyRun;
     const responseSettling = moodTransition.current.progress < 1 ||
       brainEnvelope.current.activity > 0 || voiceEnvelope.current > 0.015;
     const active = performance.now() < activeUntil.current || turntable || pointerRef.current.dragging ||
@@ -1557,11 +1569,10 @@ function HumanoidPointCloud({
 
     let assemblyProgress = 1;
     let assemblyEnabled = 0;
-    if (!reducedMotion) {
+    if (!reducedMotion && completedAssembly.current !== assemblyRun) {
       if (assemblyClock.current.run !== assemblyRun) {
         assemblyClock.current.run = assemblyRun;
         assemblyClock.current.startedAt = t;
-        assemblyClock.current.completedRun = -1;
         onAssemblyStateChange(true);
       }
       assemblyProgress = THREE.MathUtils.clamp(
@@ -1571,8 +1582,8 @@ function HumanoidPointCloud({
       );
       assemblyEnabled = 1;
 
-      if (assemblyProgress >= 1 && assemblyClock.current.completedRun !== assemblyRun) {
-        assemblyClock.current.completedRun = assemblyRun;
+      if (assemblyProgress >= 1 && completedAssembly.current !== assemblyRun) {
+        completedAssembly.current = assemblyRun;
         onAssemblyStateChange(false);
         shockwaveClock.current.active = true;
         shockwaveClock.current.startedAt = t;
@@ -1632,7 +1643,66 @@ function HumanoidPointCloud({
     gl.render(scene, camera);
   }, 1);
 
-  return <points geometry={geometry} material={material} frustumCulled={false} />;
+  return <points geometry={data.geometry} material={material} frustumCulled={false} />;
+}
+
+function HumanoidSurface({ appearance, effectiveTier, setPointCount, ...props }: Omit<PointsCloudProps, "data"> & {
+  appearance: HumanoidAppearance;
+  effectiveTier: RenderTier;
+  setPointCount: (count: number) => void;
+}) {
+  const [particleData, setParticleData] = useState<HumanoidSurfaceData | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDecodedAssets(appearance)
+      .then((assets) => {
+        try {
+          if (cancelled) return;
+          const data = buildHumanoidParticles(assets, effectiveTier, appearance);
+          setParticleData(makeSurfaceData(data, appearance));
+          setPointCount(data.count);
+        } finally {
+          releaseBacking(assets.portrait);
+          releaseBacking(assets.depth);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const data = buildProceduralFallback(effectiveTier);
+        setParticleData(makeSurfaceData(data, appearance));
+        setPointCount(data.count);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveTier, appearance, setPointCount]);
+
+
+  if (!particleData) return null;
+  return (
+    <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
+      <Canvas
+        frameloop="demand"
+        style={{ width: "100%", height: "100%", display: "block" }}
+        camera={{ position: [0, CAM_Y, CAM_Z], fov: 38 }}
+        dpr={particleData.tier === "high" ? [1, 1.5] : 1}
+        gl={{
+          antialias: false,
+          alpha: true,
+          powerPreference: "high-performance",
+          toneMapping: THREE.NoToneMapping,
+        }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(0x000000, 0);
+          gl.outputColorSpace = THREE.SRGBColorSpace;
+          gl.toneMapping = THREE.NoToneMapping;
+        }}
+      >
+        <HumanoidPointCloud data={particleData} {...props} />
+      </Canvas>
+    </div>
+  );
 }
 
 function AudioLevelProbe({
@@ -1676,7 +1746,31 @@ export default function ApexMaleHumanoid({
   const wakeFrameRef = useRef<(() => void) | null>(null);
   const [qualityMode, setQualityMode] = useState<HumanoidQualityMode>("auto");
   const [autoFallback, setAutoFallback] = useState(false);
-  const [particleData, setParticleData] = useState<HumanoidParticleData | null>(null);
+  const [pointCount, setPointCount] = useState(0);
+  const [surfaceParked, setSurfaceParked] = useState(false);
+  const completedAssembly = useRef(-1);
+  const lastBrainEvent = useRef(-1);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const update = () => {
+      window.clearTimeout(timer);
+      if (!backgroundMode && !document.hidden) {
+        setSurfaceParked(false);
+        return;
+      }
+      // Keep short minimizes instant. For longer ones unmount only the
+      // surface; voice, the local bridge and the controls stay mounted.
+      timer = window.setTimeout(() => setSurfaceParked(true), BACKGROUND_RELEASE_MS);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [backgroundMode]);
+
   const [assemblyRun, setAssemblyRun] = useState(1);
   const [assembling, setAssembling] = useState(true);
   const [sfxEnabled, setSfxEnabled] = useState(true);
@@ -1709,22 +1803,6 @@ export default function ApexMaleHumanoid({
     return autoFallback ? "medium" : "high";
   }, [qualityMode, autoFallback]);
 
-  useEffect(() => {
-    let cancelled = false;
-    loadDecodedAssets(appearance)
-      .then((assets) => {
-        if (cancelled) return;
-        const built = buildHumanoidParticles(assets, effectiveTier, appearance);
-        setParticleData({ ...built, appearance });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setParticleData({ ...buildProceduralFallback(effectiveTier), appearance });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [effectiveTier, appearance]);
 
   // Capture-phase window mouse/pointer/touch gaze + interactive click-drag 3D orbit & wheel zoom
   useEffect(() => {
@@ -2035,8 +2113,8 @@ export default function ApexMaleHumanoid({
     );
   }, []);
 
-  const formattedPts = particleData
-    ? `${Math.round(particleData.count / 1000)}K 3D`
+  const formattedPts = pointCount
+    ? `${Math.round(pointCount / 1000)}K 3D`
     : "270K 3D";
 
   return (
@@ -2060,43 +2138,27 @@ export default function ApexMaleHumanoid({
         }}
       />
 
-      {particleData && (
-        <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
-          <Canvas
-            frameloop="demand"
-            style={{ width: "100%", height: "100%", display: "block" }}
-            camera={{ position: [0, CAM_Y, CAM_Z], fov: 38 }}
-            dpr={effectiveTier === "high" ? [1, 1.5] : 1}
-            gl={{
-              antialias: false,
-              alpha: true,
-              powerPreference: "high-performance",
-              toneMapping: THREE.NoToneMapping,
-            }}
-            onCreated={({ gl }) => {
-              gl.setClearColor(0x000000, 0);
-              gl.outputColorSpace = THREE.SRGBColorSpace;
-              gl.toneMapping = THREE.NoToneMapping;
-            }}
-          >
-            <HumanoidPointCloud
-              data={particleData}
-              state={state}
-              reducedMotion={reducedMotion}
-              turntable={turntable}
-              backgroundMode={backgroundMode}
-              wakeFrameRef={wakeFrameRef}
-              audioLevelRef={audioLevelRef}
-              pointerRef={pointerRef}
-              assemblyRun={assemblyRun}
-              pulseSeq={pulseSignal}
-              brainEvent={brainEvent}
-              onAssemblyStateChange={setAssembling}
-              onShockwaveTrigger={playBirthShockwaveSound}
-              onLowFpsDetected={() => setAutoFallback(true)}
-            />
-          </Canvas>
-        </div>
+      {!surfaceParked && (
+        <HumanoidSurface
+          appearance={appearance}
+          effectiveTier={effectiveTier}
+          setPointCount={setPointCount}
+          state={state}
+          reducedMotion={reducedMotion}
+          turntable={turntable}
+          backgroundMode={backgroundMode}
+          wakeFrameRef={wakeFrameRef}
+          audioLevelRef={audioLevelRef}
+          pointerRef={pointerRef}
+          assemblyRun={assemblyRun}
+          pulseSeq={pulseSignal}
+          brainEvent={brainEvent}
+          completedAssembly={completedAssembly}
+          lastBrainEvent={lastBrainEvent}
+          onAssemblyStateChange={setAssembling}
+          onShockwaveTrigger={playBirthShockwaveSound}
+          onLowFpsDetected={() => setAutoFallback(true)}
+        />
       )}
 
       {mounted &&
