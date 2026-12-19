@@ -18,6 +18,18 @@ app screen**. Existing `ApexHeroOrb.tsx` and `ApexCore3D.jsx` remain unchanged.
 Use the existing system controls / edition selection to choose Female. No new
 onboarding, preference store, voice policy or backend endpoint is introduced.
 
+When quiet, the avatar holds its last pose instead of drawing in a loop. Motion
+wakes for voice activity, pointer and camera interaction, traces, and effects
+such as rebirth. The 3D ORBIT control intentionally keeps the avatar moving.
+When the HUD is hidden or in background mode, the canvas skips drawing. After
+three seconds hidden or in Jarvis background mode it releases the 3D surface. Reopening
+rebuilds the same persona and quality without replaying a completed birth effect.
+With reduced motion, Auto takes one short visible frame-rate sample because the
+intro is skipped. It repeats the settled pose if needed, then stops drawing.
+Manual High and Balanced do not use this sample.
+Voice and the background dock are unaffected. Particle construction uses one
+exact-sized set of attributes and sorts it in place.
+
 Run `npm ci && npm run build` here to update `static_hud/`, served by the Python
 bridge. A static preview has no live voice session or API; desktop settings and
 state still come from the existing bridge.
@@ -37,8 +49,8 @@ volumetric particle geometry, not a separately modeled or photorealistic avatar.
 voice energy, thinking/mood/trace pulses, breathing, orbit/zoom/reset, quality fallback,
 sound toggle and reduced-motion behavior therefore run through the same implementation.
 Only portrait/depth inputs and the pink/lavender/peach effect palette differ. Male is
-the default appearance and keeps its original assets and palette. Asset and geometry
-caches are keyed by appearance so switching cannot reuse the other figure's data.
+the default appearance and keeps its original assets and palette. The two appearances use separate source images. Decoded image data is used only
+while building the current geometry.
 
 The rejected procedural mask renderer is removed. The existing Male/Female edition selector is the sole source of truth for
 placement and persisted persona/voice preferences.
@@ -46,7 +58,7 @@ The full-viewport figure framing matches the actual male HUD. Existing persona-a
 layout and optional graph stay intact.
 
 Validation: `node check-female-geometry.cjs` exercises the real shared builder,
-checks finite attributes and verifies appearance cache isolation. Run
+checks particle counts, backing allocations, sorted output and persona isolation. Run
 `python -m unittest discover -s tests -p 'test_*interface.py'` from the repo root
 for shared-engine, asset/export, trace, layout and visual-preference guards.
 
