@@ -4,6 +4,12 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
+import {
+  AUTO_FALLBACK_FPS,
+  pauseReducedAutoCalibration,
+  reducedAutoFrame,
+  type ReducedAutoCalibration,
+} from "./reducedAutoCalibration";
 import type { OrbState } from "./ApexHeroOrb";
 import { useJarvisAudioLevel, type TraceEvent } from "./JarvisBridge";
 
@@ -1148,6 +1154,8 @@ type PointsCloudProps = {
   assemblyRun: number;
   pulseSeq: number;
   brainEvent: { id: number; tone: number } | null;
+  reducedAutoEnabled: boolean;
+  reducedAutoSample: React.MutableRefObject<ReducedAutoCalibration>;
   completedAssembly: React.MutableRefObject<number>;
   lastBrainEvent: React.MutableRefObject<number>;
   onAssemblyStateChange: (assembling: boolean) => void;
@@ -1169,6 +1177,8 @@ function HumanoidPointCloud({
   assemblyRun,
   pulseSeq,
   brainEvent,
+  reducedAutoEnabled,
+  reducedAutoSample,
   completedAssembly,
   lastBrainEvent,
   onAssemblyStateChange,
@@ -1227,13 +1237,14 @@ function HumanoidPointCloud({
 
   const wakeFrame = useCallback(() => {
     if (backgroundMode || document.hidden) {
+      pauseReducedAutoCalibration(reducedAutoSample.current);
       fpsMonitor.current.startedAt = 0;
       fpsMonitor.current.frames = 0;
       return;
     }
     activeUntil.current = performance.now() + ACTIVE_TAIL_MS;
     invalidate();
-  }, [backgroundMode, invalidate]);
+  }, [backgroundMode, invalidate, reducedAutoSample]);
 
   const canvas = useThree((root) => root.gl.domElement);
   useEffect(() => {
@@ -1349,7 +1360,7 @@ function HumanoidPointCloud({
 
   useEffect(() => {
     wakeFrame();
-  }, [wakeFrame, state, data, reducedMotion, turntable, assemblyRun, pulseSeq, brainEvent]);
+  }, [wakeFrame, state, data, reducedMotion, reducedAutoEnabled, turntable, assemblyRun, pulseSeq, brainEvent]);
 
   useFrame(({ clock, gl, scene, camera }, rawDt) => {
     if (backgroundMode || document.hidden) return;
@@ -1358,11 +1369,33 @@ function HumanoidPointCloud({
     const assemblyPending = !reducedMotion && completedAssembly.current !== assemblyRun;
     const responseSettling = moodTransition.current.progress < 1 ||
       brainEnvelope.current.activity > 0 || voiceEnvelope.current > 0.015;
-    const active = performance.now() < activeUntil.current || turntable || pointerRef.current.dragging ||
+    const now = performance.now();
+    const active = now < activeUntil.current || turntable || pointerRef.current.dragging ||
       assemblyPending || shockwaveClock.current.active || responseSettling || state === "speaking" ||
       state === "thinking" || (state === "listening" && rawLevel > LISTENING_LEVEL);
 
+    let calibrating = false;
+    if (reducedAutoEnabled && data.tier === "high") {
+      const result = reducedAutoFrame(reducedAutoSample.current, now);
+      calibrating = result === "pending";
+      if (result === "low") {
+        fpsMonitor.current.reported = true;
+        onLowFpsDetected();
+      }
+    } else {
+      pauseReducedAutoCalibration(reducedAutoSample.current);
+    }
+
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl.getContext();
+    if (calibrating) {
+      invalidate();
+      if (!active && lastDrawSize.current.width === width && lastDrawSize.current.height === height) {
+        // Test the real GPU load without changing the last reduced-motion pose.
+        needsSettledFrame.current = false;
+        gl.render(scene, camera);
+        return;
+      }
+    }
     if (active) {
       // Keep display-paced frames during motion; the first quiet frame below
       // completes the transition, then leaves the last pose on screen.
@@ -1380,7 +1413,7 @@ function HumanoidPointCloud({
     const dt = Math.min(rawDt, 0.05);
     const dpr = gl.getPixelRatio();
 
-    if (active && !fpsMonitor.current.reported && t > 0.65) {
+    if (active && !calibrating && !fpsMonitor.current.reported && t > 0.65) {
       if (fpsMonitor.current.startedAt === 0) {
         fpsMonitor.current.startedAt = t;
         fpsMonitor.current.frames = 0;
@@ -1389,7 +1422,7 @@ function HumanoidPointCloud({
         const elapsed = t - fpsMonitor.current.startedAt;
         if (elapsed >= 2.2) {
           const measuredFps = fpsMonitor.current.frames / elapsed;
-          if (measuredFps < 26) {
+          if (measuredFps < AUTO_FALLBACK_FPS) {
             fpsMonitor.current.reported = true;
             onLowFpsDetected();
           } else {
@@ -1749,6 +1782,9 @@ export default function ApexMaleHumanoid({
   const [pointCount, setPointCount] = useState(0);
   const [surfaceParked, setSurfaceParked] = useState(false);
   const completedAssembly = useRef(-1);
+  const reducedAutoSample = useRef<ReducedAutoCalibration>({
+    beganAt: null, sampleAt: null, frames: 0, done: false,
+  });
   const lastBrainEvent = useRef(-1);
 
   useEffect(() => {
@@ -2153,6 +2189,8 @@ export default function ApexMaleHumanoid({
           assemblyRun={assemblyRun}
           pulseSeq={pulseSignal}
           brainEvent={brainEvent}
+          reducedAutoEnabled={reducedMotion && qualityMode === "auto" && !autoFallback}
+          reducedAutoSample={reducedAutoSample}
           completedAssembly={completedAssembly}
           lastBrainEvent={lastBrainEvent}
           onAssemblyStateChange={setAssembling}
