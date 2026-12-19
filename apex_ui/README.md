@@ -24,6 +24,9 @@ such as rebirth. The 3D ORBIT control intentionally keeps the avatar moving.
 When the HUD is hidden or in background mode, the canvas skips drawing. After
 three seconds hidden or in Jarvis background mode it releases the 3D surface. Reopening
 rebuilds the same persona and quality without replaying a completed birth effect.
+With reduced motion, Auto takes one short visible frame-rate sample because the
+intro is skipped. It repeats the settled pose if needed, then stops drawing.
+Manual High and Balanced do not use this sample.
 Voice and the background dock are unaffected. Particle construction uses one
 exact-sized set of attributes and sorts it in place.
 

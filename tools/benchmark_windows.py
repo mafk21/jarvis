@@ -85,15 +85,40 @@ def restore_window(pids):
 
 
 HUD_PROBE_ACTION = '__jarvis_benchmark_surface'
+AUTO_POINTS = {'male': (86966, 332689), 'female': (88359, 337843)}
 HUD_PROBE_JS = r"""(() => {
   let previous = '', sentAt = 0;
+  const draws = new WeakMap();
+  let first = null, last = null, total = 0;
+  for (const proto of new Set([window.WebGLRenderingContext?.prototype,
+                               window.WebGL2RenderingContext?.prototype].filter(Boolean))) {
+    const draw = proto.drawArrays;
+    proto.drawArrays = function(mode, firstIndex, count) {
+      const result = draw.apply(this, arguments);
+      if (mode === this.POINTS && count >= 38000 && document.visibilityState === 'visible') {
+        const old = draws.get(this.canvas);
+        const w = this.drawingBufferWidth, h = this.drawingBufferHeight;
+        if (!old || old.points !== count || old.width !== w || old.height !== h) {
+          draws.set(this.canvas, {points:count, width:w, height:h});
+        }
+        last = Math.round(performance.now());
+        first ??= last;
+        total += 1;
+      }
+      return result;
+    };
+  }
   function emit() {
-    const label = document.querySelector('[title^="Active 3D volumetric GPU particle count"]');
-    const match = /^(\d+)K 3D$/.exec(label?.textContent?.trim() || '');
-    const canvases = document.querySelectorAll('canvas');
+    const visible = document.visibilityState === 'visible';
+    const control = document.querySelector('button[title^="Cycle 3D particle density"]');
+    const canvas = document.querySelector('canvas');
+    const fact = visible && canvas ? draws.get(canvas) : null;
     const payload = JSON.stringify({action:'__jarvis_benchmark_surface',
-      visible:document.visibilityState==='visible', avatar_label_k:match? Number(match[1]):null,
-      canvases:canvases.length, nonempty_canvas:Array.from(canvases).some(c=>c.width>0&&c.height>0)});
+      visible, auto:control?.textContent.trim()==='AUTO',
+      reduced_motion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+      canvases:document.querySelectorAll('canvas').length,
+      points:fact?.points ?? null, width:fact?.width ?? null, height:fact?.height ?? null,
+      first, last, total});
     const now = performance.now();
     if (payload === previous && now - sentAt < 3000) return;
     if (navigator.sendBeacon('/api/hud/action', new Blob([payload],{type:'application/json'}))) {
@@ -101,9 +126,14 @@ HUD_PROBE_JS = r"""(() => {
       sentAt = now;
     }
   }
-  document.addEventListener('visibilitychange', emit);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      document.querySelectorAll('canvas').forEach(canvas => draws.delete(canvas));
+    }
+    emit();
+  });
   window.addEventListener('load', emit);
-  setInterval(emit, 500);
+  setInterval(emit, 1000);
 })();"""
 
 
@@ -119,23 +149,35 @@ def install_hud_probe(checkout):
 
 
 def validate_surface(body):
-    shown, count = body.get('visible'), body.get('canvases')
-    label, ready = body.get('avatar_label_k'), body.get('nonempty_canvas')
-    if (type(shown) is bool and type(ready) is bool and type(count) is int and 0 <= count <= 16
-            and (label is None or (type(label) is int and 1 <= label <= 512))):
-        return dict(visible=shown, canvases=count, avatar_label_k=label, nonempty_canvas=ready)
-    return None
+    values = {name: body.get(name) for name in
+              ('visible', 'auto', 'reduced_motion', 'canvases', 'points', 'width', 'height', 'first', 'last', 'total')}
+    if any(type(values[key]) is not bool for key in ('visible', 'auto', 'reduced_motion')):
+        return None
+    count = values['canvases']
+    if type(count) is not int or not 0 <= count <= 16:
+        return None
+    for key, bound in (('points', 600000), ('width', 8192), ('height', 8192)):
+        value = values[key]
+        if value is not None and (type(value) is not int or not 1 <= value <= bound):
+            return None
+    for key, bound in (('first', 250000), ('last', 250000), ('total', 40000)):
+        value = values[key]
+        if value is not None and (type(value) is not int or not 0 <= value <= bound):
+            return None
+    return values
 
 
-def readiness_failure(surface):
+def readiness_failure(surface, expected_tiers):
     if not surface:
         return 'no_telemetry'
     if not surface['visible']:
         return 'document_hidden'
-    if not surface['nonempty_canvas']:
-        return 'canvas_not_ready'
-    if not surface['avatar_label_k']:
-        return 'particle_label_missing'
+    if not surface['auto']:
+        return 'default_auto_not_selected'
+    if not surface['points'] or not surface['width'] or not surface['height']:
+        return 'no_avatar_draw'
+    if surface['points'] not in expected_tiers:
+        return 'wrong_draw_count'
     return None
 
 
@@ -197,6 +239,7 @@ def app(mode, window_state_path):
     cfg.is_configured = lambda: True
     cfg.get_provider = lambda: 'anthropic' if mode == 'claude' else 'gemini'
     persona = os.environ.get('JARVIS_BENCH_PERSONA', 'male')
+    expected_tiers = AUTO_POINTS[persona]
     cfg.get_persona = lambda: persona
     main.get_persona = cfg.get_persona
     import ui
@@ -274,6 +317,10 @@ def app(mode, window_state_path):
 
     local.connect_anthropic_live = claude_connect
 
+    # Use the HUD's normal action so both the page and native dock receive it.
+    def minimize(bridge):
+        bridge.handle_action({'action': 'enter_background_mode'})
+
     original_init = main.JarvisUI.__init__
 
     def init_ui(self, *args, **kwargs):
@@ -322,11 +369,11 @@ def app(mode, window_state_path):
             elif state == 'settle_open':
                 if not visible or not bridge._clients:
                     change('wait_open')
-                elif now - since > 9 and readiness_failure(surface) is None:
+                elif now - since > 9 and readiness_failure(surface, expected_tiers) is None:
                     mark('idle_open')
                     change('idle_open')
-                elif now - since > 24:
-                    mark('invalid_open_probe_' + (readiness_failure(surface) or 'unknown'))
+                elif now - since > 18:
+                    mark('invalid_open_probe_' + (readiness_failure(surface, expected_tiers) or 'unknown'))
                     self._app.exit(1)
                     timer.stop()
                     return
@@ -341,11 +388,12 @@ def app(mode, window_state_path):
                 else:
                     mark('transition')
                     change('wait_hidden')
-                    self.enter_background_mode()
+                    minimize(bridge)
             elif state == 'voice' and speech_done.is_set():
+                mark('synthetic_playback_completed')
                 mark('transition')
                 change('wait_hidden')
-                self.enter_background_mode()
+                minimize(bridge)
             elif state == 'wait_hidden' and not visible and minimized and self._bg_dock and self._bg_dock.isVisible():
                 change('settle_hidden')
             elif state == 'settle_hidden' and now - since > 5:
@@ -363,12 +411,12 @@ def app(mode, window_state_path):
                 change('wait_restore')
                 self.exit_background_mode()
             elif state == 'wait_restore' and visible and not minimized and bridge._clients and (
-                readiness_failure(surface) is None
+                readiness_failure(surface, expected_tiers) is None
             ):
                 mark('hud_present_after_restore')
                 change('settle_restored')
             elif state == 'settle_restored' and now - since > 4:
-                if visible and not minimized and bridge._clients and readiness_failure(surface) is None:
+                if visible and not minimized and bridge._clients and readiness_failure(surface, expected_tiers) is None:
                     mark('idle_restored')
                     change('idle_restored')
                 else:
@@ -400,7 +448,14 @@ def phase_report(mode, phase, rows, trial):
            processes_median=statistics.median(row[4] for row in rows),
            private_resident_groups_median_MiB=group_mib,
            hud_samples=len(hud),
-           avatar_label_k_values=sorted({h['avatar_label_k'] for h in hud if isinstance(h.get('avatar_label_k'), int)}),
+           observed_point_counts=sorted({h['points'] for h in hud if h['points'] is not None}),
+           observed_draw_buffers=sorted({(h['width'], h['height']) for h in hud if h['width'] and h['height']}),
+           reduced_motion_values=sorted({h['reduced_motion'] for h in hud}),
+           default_auto_all_samples=bool(hud) and all(h['auto'] for h in hud),
+           ui_first_point_draw_ms=min((h['first'] for h in hud if h['first'] is not None), default=None),
+           ui_last_point_draw_ms=max((h['last'] for h in hud if h['last'] is not None), default=None),
+           point_draws_in_sample=(max(h['total'] for h in hud)-min(h['total'] for h in hud)) if hud else None,
+           total_cpu_seconds=round(sum(row[1] for row in rows), 3),
            hud_canvas_counts=sorted({h['canvases'] for h in hud if isinstance(h.get('canvases'), int)}),
            hud_visible_samples=sum(h.get('visible') is True for h in hud),
            private_resident_median_MiB=round(statistics.median(row[3] for row in rows)/MIB, 1),
@@ -410,7 +465,7 @@ def phase_report(mode, phase, rows, trial):
 
 
 def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
-    trial = dict(build=build, repetition=repetition, persona=persona)
+    trial = dict(build=build, repetition=repetition, persona=persona, quality='default_auto')
     # Keep child output local and emit only benchmark event labels and numeric stats.
     env = {k: v for k, v in os.environ.items() if not any(
         word in k.upper() for word in ('TOKEN', 'SECRET', 'API_KEY', 'PASSWORD'))}
@@ -418,6 +473,7 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                JARVIS_SKIP_PERSONA_PROMPT='1', JARVIS_SPEECH_LANGUAGE='en',
                HF_HUB_OFFLINE='1', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
                JARVIS_BENCH_PERSONA=persona)
+
     env.pop('QT_QPA_PLATFORM', None)
     # Jarvis writes config/profile beside its source. Give each mode an independent copy.
     with tempfile.TemporaryDirectory(prefix='jarvis-benchmark-') as work:
@@ -441,7 +497,7 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
             known = {root}
             samples = {}
             partial = b''
-            phase = ''
+            phase = 'startup'
             completed = False
             prev = {}
             buckets = {}
@@ -512,7 +568,7 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
                             group[kind] = group.get(kind, 0) + memory.uss
                     except psutil.Error:
                         pass
-                if phase in ('idle_open', 'idle_hidden', 'voice', 'idle_restored') and phase == old_phase and counts:
+                if phase in ('startup', 'idle_open', 'idle_hidden', 'voice', 'idle_restored') and phase == old_phase and counts:
                     samples.setdefault(phase, []).append((now-last, cpu, rss, uss, len(counts), group,
                                                            surface if now - surface_at < 8 else None))
                 prev, last = counts, now
@@ -526,12 +582,22 @@ def measure(mode, *, root=ROOT, build="single", repetition=1, persona="male"):
             if not completed:
                 # Don't publish partial phase metrics as if GUI/voice verification passed.
                 report('incomplete', **trial, mode=mode, last_phase=phase or 'startup')
-                return False
-            for name, rows in samples.items():
-                phase_report(mode, name, rows, trial)
-            return bool(samples.get('idle_open') and samples.get('idle_hidden') and samples.get('idle_restored') and
-                        any(row[6] is not None for row in samples['idle_hidden']) and
-                        (mode != 'claude' or samples.get('voice')))
+                return None
+            signatures = {}
+            for phase_name in ('idle_open', 'idle_restored', 'voice'):
+                if phase_name == 'voice' and mode != 'claude':
+                    continue
+                phase_hud = [row[6] for row in samples.get(phase_name, ()) if row[6] is not None]
+                if not phase_hud or any(readiness_failure(h, AUTO_POINTS[persona]) for h in phase_hud):
+                    report('unverified_auto_telemetry', **trial, mode=mode, stage=phase_name)
+                    return None
+                signatures[phase_name] = sorted({(h['points'], h['width'], h['height'], h['reduced_motion'])
+                                                 for h in phase_hud})
+            hidden = [row[6] for row in samples.get('idle_hidden', ()) if row[6] is not None]
+            if not hidden or (build == 'candidate' and any(h['canvases'] != 0 for h in hidden)):
+                report('unverified_hidden_surface', **trial, mode=mode)
+                return None
+            return signatures, samples, trial
 
 
 def event_invalid(lines):
@@ -546,9 +612,9 @@ def command(label, cwd, args, env=None):
     return completed.returncode == 0
 
 
-def compare(baseline, old_candidate):
+def compare(baseline, old_candidate, previous_ram):
     if any((root/'requirements.txt').read_bytes() != (ROOT/'requirements.txt').read_bytes()
-           for root in (baseline, old_candidate)):
+           for root in (baseline, old_candidate, previous_ram)):
         raise SystemExit('Cannot compare different core dependencies.')
     work = Path(os.environ['RUNNER_TEMP']) / 'jarvis-benchmark-data'
     work.mkdir(exist_ok=False)
@@ -560,17 +626,44 @@ def compare(baseline, old_candidate):
         return False
     if not command('prepare_local_speech', ROOT, ['-c', 'from core.live_local_speech import _load_model; _load_model()']):
         return False
-    builds = [('baseline', baseline), ('pr157', old_candidate), ('candidate', ROOT)]
+    report('comparison_scope', quality='default_auto', benchmark_only=True, reduced_motion='host_preference_observed')
+    builds = [('baseline', baseline), ('old_pr157_cpu', old_candidate),
+              ('prior_pr157_ram', previous_ram), ('candidate', ROOT)]
     blocks = [('gemini', 'male'), ('claude', 'female'), ('gemini', 'female'), ('claude', 'male')]
+    all_comparable = True
     for rep, (mode, persona) in enumerate(blocks):
-        order = builds[rep % 3:] + builds[:rep % 3]
-        if rep == 3:
-            order.reverse()
+        order = builds[rep:] + builds[:rep]
+        measured = []
         for build, root in order:
-            if not measure(mode, root=root, build=build, repetition=rep+1, persona=persona):
+            result = measure(mode, root=root, build=build, repetition=rep+1, persona=persona)
+            if result is None:
                 report('stopped_after_invalid_trial', build=build, mode=mode, persona=persona)
                 return False
-    return True
+            measured.append(result)
+        comparable = report_block(mode, persona, measured)
+        all_comparable = all_comparable and comparable
+    report('verification_scope_result', quality='default_auto',
+           comparable_required_blocks=all_comparable,
+           note='Quality check only. Review RAM, CPU, restore, speech and PR checks independently.')
+    return all_comparable
+
+
+def report_block(mode, persona, measured):
+    signatures = {trial['build']: data for data, _, trial in measured}
+    # The older RAM head is a diagnostic control for calibration cost. The
+    # user-facing merge gate compares the candidate with main and old #157.
+    gate = ('baseline', 'old_pr157_cpu', 'candidate')
+    phases = tuple(signatures['candidate'])
+    matched = {phase: all(len(signatures[b][phase]) == 1 and
+                          signatures[b][phase] == signatures['candidate'][phase] for b in gate)
+               for phase in phases}
+    report('default_auto_block', mode=mode, persona=persona, workloads=signatures,
+           comparable_required_builds_by_phase=matched,
+           note='If signatures differ, metrics describe default behavior but are not like-for-like.')
+    for _, samples, trial in measured:
+        for name, rows in samples.items():
+            phase_report(mode, name, rows, trial)
+    return all(matched.values())
 
 
 if __name__ == '__main__':
@@ -584,10 +677,15 @@ if __name__ == '__main__':
         report('machine', platform=platform.platform(), cpu=os.environ.get('PROCESSOR_IDENTIFIER'),
                runner_image=os.environ.get('ImageVersion'), python=platform.python_version(),
                logical_cores=psutil.cpu_count(), os_ram_MiB=round(psutil.virtual_memory().total / MIB))
-        if len(sys.argv) == 4 and sys.argv[1] == 'compare':
-            raise SystemExit(0 if compare(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()) else 1)
+        if len(sys.argv) == 5 and sys.argv[1] == 'compare':
+            raise SystemExit(0 if compare(*(Path(p).resolve() for p in sys.argv[2:])) else 1)
         modes = sys.argv[1:] or ['gemini', 'claude']
         if any(mode not in ('gemini', 'claude') for mode in modes):
             raise SystemExit('Select gemini or claude.')
         result = [measure(mode) for mode in modes]
+        for mode, value in zip(modes, result):
+            if value is not None:
+                _, samples, trial = value
+                for name, rows in samples.items():
+                    phase_report(mode, name, rows, trial)
         raise SystemExit(0 if all(result) else 1)
