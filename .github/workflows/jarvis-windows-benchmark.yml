@@ -1,0 +1,52 @@
+name: Jarvis Windows default Auto verification
+on:
+  pull_request:
+    types: [synchronize]
+    paths:
+      - '.github/workflows/jarvis-windows-benchmark.yml'
+      - 'tools/benchmark_windows.py'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: >-
+      github.repository == 'mafk21/jarvis' && github.event.number == 156 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'bench/windows-resources' &&
+      github.event.before == 'ec6a715c7f29c17db713efb93784a2a6f03d7ecb'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@v5
+        with:
+          ref: 725da8a9608589eb199075ad2de0a0aa9b9de863
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@v5
+        with:
+          ref: 532469bfd59d0f7219eac122c0cb1e40d3f01aa0
+          persist-credentials: false
+          path: old-candidate
+      - uses: actions/checkout@v5
+        with:
+          ref: a11119ff771ee2de5cfa85010c0d568f0e1c020b
+          persist-credentials: false
+          path: prior-ram
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare baseline and patched Jarvis on the same VM
+        working-directory: candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m venv "$env:RUNNER_TEMP\jarvis-benchmark-env"
+          $python = "$env:RUNNER_TEMP\jarvis-benchmark-env\Scripts\python.exe"
+          & $python -m pip --disable-pip-version-check install --no-cache-dir -q -r requirements.txt
+          & $python -u tools/benchmark_windows.py compare ../baseline ../old-candidate ../prior-ram
