@@ -713,6 +713,8 @@ class TestJarvisLiveRuntimeBargeIn:
             jl._turn_done_event = asyncio.Event()
 
             logged: list[str] = []
+            speaking = asyncio.Event()
+            completed_reply = asyncio.Event()
 
             class _Vis:
                 def feed_text(self, *_a):
@@ -727,8 +729,12 @@ class TestJarvisLiveRuntimeBargeIn:
             class _UI:
                 muted = False
 
-                def set_state(self, *_a):
-                    pass
+                def set_state(self, state):
+                    if state == "SPEAKING":
+                        completed_reply.clear()
+                        speaking.set()
+                    elif state == "LISTENING" and jl._turn_done_event.is_set():
+                        completed_reply.set()
 
                 def write_log(self, msg: str):
                     logged.append(msg)
@@ -749,9 +755,10 @@ class TestJarvisLiveRuntimeBargeIn:
                     async def _gen():
                         while True:
                             item = await server_q.get()
-                            if item is None:
-                                return
-                            yield item
+                            try:
+                                yield item
+                            finally:
+                                server_q.task_done()
 
                     return _gen()
 
@@ -764,61 +771,71 @@ class TestJarvisLiveRuntimeBargeIn:
             chunk_b = (np.ones(2400, dtype=np.int16) * 900).tobytes()
             chunk_c = (np.ones(2400, dtype=np.int16) * 1200).tobytes()
 
-            # Turn 1: Normal user question -> JARVIS answers cleanly
-            await server_q.put(_Resp(sc=_SC(in_txt="Hello Jarvis")))
-            await server_q.put(_Resp(data=chunk_a, sc=_SC(out_txt="Hello sir.")))
-            await server_q.put(_Resp(sc=_SC(turn_complete=True)))
-            await asyncio.sleep(0.15)
-            assert sum(len(x) for x in written_batches) == len(chunk_a)
-            assert jl._is_speaking is False
+            async def finish_reply(expected_audio, transcript):
+                # The writer uses a worker thread. Wait for the actual playback
+                # state change, not a fixed amount of wall-clock time on CI.
+                await asyncio.wait_for(completed_reply.wait(), timeout=2)
+                assert speaking.is_set()
+                assert b"".join(written_batches) == expected_audio
+                assert any(transcript in message for message in logged)
+                assert jl._is_speaking is False
+                assert not jl._turn_done_event.is_set()
+                completed_reply.clear()
+                speaking.clear()
+                written_batches.clear()
 
-            # Turn 2: JARVIS starts long reply -> user interrupts mid-stream ->
-            # Gemini sends `interrupted=True` WITHOUT `turn_complete=True` ->
-            # then immediately sends Turn 3 answer `chunk_b`!
-            await server_q.put(_Resp(data=chunk_a, sc=_SC(out_txt="Long monologue...")))
-            await asyncio.sleep(0.02)
-            jl.interrupt()  # local barge-in while _turn_done_event is False!
-            await asyncio.sleep(0.02)
-            written_batches.clear()
-            assert jl._interrupted is True
-            # Stale in-flight chunk from old turn is dropped:
-            await server_q.put(_Resp(data=chunk_a))
-            await asyncio.sleep(0.02)
-            assert written_batches == []
-            # Server acknowledges interruption WITHOUT turn_complete:
-            await server_q.put(_Resp(sc=_SC(interrupted=True)))
-            await asyncio.sleep(0.02)
-            assert jl._interrupted is False
-            # Server sends answer to user's new question — MUST PLAY 100%!
-            await server_q.put(_Resp(sc=_SC(in_txt="What is two plus two?")))
-            await server_q.put(_Resp(data=chunk_b, sc=_SC(out_txt="It is four.")))
-            await server_q.put(_Resp(sc=_SC(turn_complete=True)))
-            await asyncio.sleep(0.15)
-            assert b"".join(written_batches) == chunk_b
-            assert any("It is four." in m for m in logged)
-            assert jl._is_speaking is False
+            async def wait_for_playback_abort():
+                while jl._abort_playback.is_set():
+                    await asyncio.sleep(0.005)
 
-            # Turn 4: Server already sent turn_complete while audio was queued ->
-            # local interrupt() fires -> Turn 5 reply `chunk_c` MUST PLAY 100%!
-            written_batches.clear()
-            jl._turn_done_event.set()
-            jl.interrupt()
-            assert jl._interrupted is False
-            await server_q.put(_Resp(sc=_SC(in_txt="Are you still there?")))
-            await server_q.put(_Resp(data=chunk_c, sc=_SC(out_txt="Always here, sir.")))
-            await server_q.put(_Resp(sc=_SC(turn_complete=True)))
-            await asyncio.sleep(0.15)
-            assert sum(len(x) for x in written_batches) == len(chunk_c)
-            assert any("Always here, sir." in m for m in logged)
-            assert jl._is_speaking is False
+            try:
+                # Turn 1: Normal user question -> JARVIS answers cleanly.
+                await server_q.put(_Resp(sc=_SC(in_txt="Hello Jarvis")))
+                await server_q.put(_Resp(data=chunk_a, sc=_SC(out_txt="Hello sir.")))
+                await server_q.put(_Resp(sc=_SC(turn_complete=True)))
+                await finish_reply(chunk_a, "Hello sir.")
 
-            recv_task.cancel()
-            play_task.cancel()
-            for t in (recv_task, play_task):
-                try:
-                    await t
-                except asyncio.CancelledError:
-                    pass
+                # Turn 2: Interrupt while playing an incomplete server turn.
+                await server_q.put(_Resp(data=chunk_a, sc=_SC(out_txt="Long monologue...")))
+                await asyncio.wait_for(speaking.wait(), timeout=2)
+                assert not jl._turn_done_event.is_set()
+                jl.interrupt()
+                assert jl._interrupted is True
+                await asyncio.wait_for(wait_for_playback_abort(), timeout=2)
+                written_batches.clear()
+
+                # Stale in-flight chunk from the interrupted turn is dropped.
+                await server_q.put(_Resp(data=chunk_a))
+                await asyncio.wait_for(server_q.join(), timeout=2)
+                assert jl.audio_in_queue.empty()
+                assert written_batches == []
+
+                # Acknowledging the interruption without turn_complete still
+                # allows the entire next reply (turn 3) to play.
+                await server_q.put(_Resp(sc=_SC(interrupted=True)))
+                await asyncio.wait_for(server_q.join(), timeout=2)
+                assert jl._interrupted is False
+                completed_reply.clear()
+                speaking.clear()
+                await server_q.put(_Resp(sc=_SC(in_txt="What is two plus two?")))
+                await server_q.put(_Resp(data=chunk_b, sc=_SC(out_txt="It is four.")))
+                await server_q.put(_Resp(sc=_SC(turn_complete=True)))
+                await finish_reply(chunk_b, "It is four.")
+
+                # Turn 4: The server had already finished when local interrupt
+                # fired. Interrupt must not discard the fresh reply (turn 5).
+                jl._turn_done_event.set()
+                jl.interrupt()
+                assert jl._interrupted is False
+                completed_reply.clear()
+                await server_q.put(_Resp(sc=_SC(in_txt="Are you still there?")))
+                await server_q.put(_Resp(data=chunk_c, sc=_SC(out_txt="Always here, sir.")))
+                await server_q.put(_Resp(sc=_SC(turn_complete=True)))
+                await finish_reply(chunk_c, "Always here, sir.")
+            finally:
+                recv_task.cancel()
+                play_task.cancel()
+                await asyncio.gather(recv_task, play_task, return_exceptions=True)
 
         asyncio.run(_run_scenario())
 
